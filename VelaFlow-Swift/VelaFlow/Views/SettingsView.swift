@@ -104,5 +104,9 @@ private struct DurationCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.06)))
         .onAppear { sliderValue = Double(vm.durations[mode] ?? mode.defaultMinutes) }
+        .onChange(of: vm.durations[mode]) { _, newVal in
+            guard let v = newVal else { return }
+            sliderValue = Double(v)
+        }
     }
 }

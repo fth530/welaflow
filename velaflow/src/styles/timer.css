@@ -1,0 +1,102 @@
+.focus-aura { animation: spin-slow 20s linear infinite; }
+.focus-aura-reverse { animation: spin-slow 25s linear infinite reverse; }
+@keyframes spin-slow { 100% { transform: rotate(360deg); } }
+@keyframes blob-float-1 { 0%,100%{transform:translate(0,0) scale(1);} 50%{transform:translate(40px,-40px) scale(1.2);} }
+@keyframes blob-float-2 { 0%,100%{transform:translate(0,0) scale(1);} 50%{transform:translate(-40px,40px) scale(1.3);} }
+.blob-1{animation:blob-float-1 18s ease-in-out infinite alternate;}
+.blob-2{animation:blob-float-2 22s ease-in-out infinite alternate;}
+.vinyl-record{animation:spin-record 2s linear infinite;}
+.vinyl-paused{animation-play-state:paused;}
+@keyframes spin-record{100%{transform:rotate(360deg);}}
+.music-note{position:absolute;font-size:16px;color:var(--flame-core);opacity:0;animation:float-note 3s ease-in infinite;filter:drop-shadow(0 0 5px var(--ring-color));}
+.n-1{left:20%;animation-delay:0s;} .n-2{left:50%;animation-delay:1.5s;font-size:20px;} .n-3{left:80%;animation-delay:0.7s;}
+@keyframes float-note{0%{transform:translateY(100px) scale(0.5);opacity:0;}20%{opacity:1;}80%{opacity:0.8;}100%{transform:translateY(-100px) scale(1.5) rotate(20deg);opacity:0;}}
+.shishi-drop{animation:water-drop 2s infinite ease-in;}
+@keyframes water-drop{0%{transform:translateY(0);opacity:1;}100%{transform:translateY(30px);opacity:0;}}
+.candle-flame-core{transform-origin:bottom center;animation:flicker-core 0.08s ease-in-out infinite alternate;}
+.candle-flame-outer{transform-origin:bottom center;animation:flicker-outer 0.12s ease-in-out infinite alternate;filter:blur(3px);}
+@keyframes flicker-core{0%{transform:scaleX(0.9) scaleY(0.95) rotate(-1deg);}100%{transform:scaleX(1.1) scaleY(1.05) rotate(1deg);}}
+@keyframes flicker-outer{0%{transform:scaleX(0.8) scaleY(0.9) rotate(-3deg);opacity:0.7;}100%{transform:scaleX(1.2) scaleY(1.1) rotate(3deg);opacity:1;}}
+.candle-drip{animation:wax-drip var(--dur) infinite ease-in;animation-delay:var(--del);}
+@keyframes wax-drip{0%{transform:translateY(0) scale(1);opacity:1;}70%{transform:translateY(var(--dist)) scale(0.8);opacity:0;}100%{transform:translateY(var(--dist)) scale(0);opacity:0;}}
+.water-ripple{transform-origin:center;animation:ripple-out 2s infinite ease-out;animation-delay:var(--del);}
+@keyframes ripple-out{0%{transform:scale(0.5);opacity:0.8;stroke-width:3;}100%{transform:scale(1.5);opacity:0;stroke-width:0;}}
+.ice-drop{animation:ice-droplet var(--dur) infinite ease-in;animation-delay:var(--del);}
+@keyframes ice-droplet{0%{transform:translateY(0) scale(1);opacity:1;}50%{transform:translateY(var(--dist)) scale(1.2);opacity:0.8;}100%{transform:translateY(var(--dist)) scale(0);opacity:0;}}
+.ice-inner-shine{animation:ice-shine 3s infinite alternate ease-in-out;}
+@keyframes ice-shine{0%{opacity:0.2;}100%{opacity:0.6;}}
+.jelly-body{animation:jelly-swim 5s ease-in-out infinite alternate;transform-origin:center top;}
+@keyframes jelly-swim{0%{transform:translateY(15px) scaleY(0.95) scaleX(1.05);}100%{transform:translateY(-15px) scaleY(1.05) scaleX(0.95);}}
+.tentacle{animation:jelly-sway var(--dur) ease-in-out infinite alternate;transform-origin:top center;animation-delay:var(--del);}
+@keyframes jelly-sway{0%{transform:rotate(-15deg);}100%{transform:rotate(15deg);}}
+.maze-glow{filter:drop-shadow(0 0 15px var(--ring-color));}
+.prism-spark{animation:prism-spark-pulse 0.5s infinite alternate;transform-origin:center;}
+@keyframes prism-spark-pulse{0%{transform:scale(0.8);opacity:0.8;filter:drop-shadow(0 0 5px var(--flame-core));}100%{transform:scale(1.5);opacity:1;filter:drop-shadow(0 0 15px var(--flame-core));}}
+.rubik-float{animation:rubik-bob 4s ease-in-out infinite;}
+@keyframes rubik-bob{0%,100%{transform:translateY(0px);}50%{transform:translateY(-15px);}}
+.rubik-solved{animation:rubik-glow 2s ease-out infinite alternate;}
+@keyframes rubik-glow{0%{filter:drop-shadow(0 0 10px var(--ring-color));}100%{filter:drop-shadow(0 0 40px var(--flame-core));}}
+.blackhole-swirl{animation:spin-slow 10s linear infinite;}
+@keyframes spiral-in{
+  0%{transform:translate(-50%,-50%) translate(var(--startX),var(--startY)) scale(1);opacity:0;}
+  10%{opacity:1;}
+  100%{transform:translate(-50%,-50%) translate(0,0) scale(0.1);opacity:0;}
+}
+.gear-spin{animation:spin var(--speed) linear infinite;}
+.gear-spin-reverse{animation:spin-reverse var(--speed) linear infinite;}
+@keyframes spin{100%{transform:rotate(360deg);}}
+@keyframes spin-reverse{100%{transform:rotate(-360deg);}}
+.main-flame{animation:flame-flicker 0.05s infinite alternate;transform-origin:top center;}
+@keyframes flame-flicker{0%{transform:scaleY(0.9) scaleX(0.95);opacity:0.8;}100%{transform:scaleY(1.2) scaleX(1.05);opacity:1;}}
+.bomb-fuse{transition:stroke-dashoffset 0.1s linear;}
+.eruption-beam{transform-origin:bottom;animation:erupt-beam 1.5s ease-out forwards;}
+@keyframes erupt-beam{0%{transform:scaleY(0);opacity:0;}10%{transform:scaleY(1);opacity:1;}100%{transform:scaleY(1.2);opacity:0;}}
+.lava-bomb{animation:bomb-shoot var(--dur) cubic-bezier(0.25,1,0.5,1) forwards;}
+@keyframes bomb-shoot{0%{transform:translate(0,0) scale(1);opacity:1;}100%{transform:translate(var(--tx),var(--ty)) scale(0);opacity:0;}}
+.volcano-smoke{position:absolute;width:25px;height:25px;background:rgba(50,50,50,0.5);border-radius:50%;filter:blur(5px);opacity:0;animation:v-smoke 3s ease-out infinite;}
+@keyframes v-smoke{0%{transform:translate(0,0) scale(0.5);opacity:0.6;}100%{transform:translate(var(--dx),-80px) scale(2);opacity:0;}}
+.volcano-shake-anim{animation:volcano-shake 0.1s ease-in-out 15;}
+@keyframes volcano-shake{0%,100%{transform:translate(0,0);}20%{transform:translate(-3px,3px);}40%{transform:translate(3px,-3px);}60%{transform:translate(-3px,-3px);}80%{transform:translate(3px,3px);}}
+.cyber-neon{animation:neon-flicker 4s infinite alternate;}
+@keyframes neon-flicker{0%,18%,22%,25%,53%,57%,100%{opacity:1;}20%,24%,55%{opacity:0.2;}}
+.cyber-rain{animation:cyber-rain-fall linear infinite;}
+@keyframes cyber-rain-fall{0%{transform:translateY(0);}100%{transform:translateY(350px);}}
+.potion-bubble{position:absolute;background:rgba(255,255,255,0.6);border-radius:50%;animation:p-bubble-rise var(--dur) linear infinite;}
+@keyframes p-bubble-rise{0%{transform:translate(0,0) scale(1);opacity:1;}100%{transform:translate(var(--tx),-120px) scale(1.5);opacity:0;}}
+.hide-scrollbar::-webkit-scrollbar{display:none;}
+.hide-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}
+.mask-edges-y{-webkit-mask-image:linear-gradient(to bottom,transparent,black 15%,black 85%,transparent);mask-image:linear-gradient(to bottom,transparent,black 15%,black 85%,transparent);}
+.text-glow{background:linear-gradient(180deg,#ffffff 0%,rgba(255,255,255,0.3) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0px 10px 20px var(--flame-shadow));}
+.timer-breathe{animation:text-breathe 4s ease-in-out infinite alternate;}
+@keyframes text-breathe{0%{transform:scale(1);filter:drop-shadow(0px 10px 20px var(--flame-shadow));}100%{transform:scale(1.02);filter:drop-shadow(0px 15px 35px var(--flame-shadow));}}
+.glass-panel{position:relative;overflow:hidden;}
+.glass-panel::after{content:'';position:absolute;top:0;left:-150%;width:50%;height:100%;background:linear-gradient(to right,transparent,rgba(255,255,255,0.2),transparent);transform:skewX(-30deg);animation:premium-shine 8s infinite;pointer-events:none;}
+@keyframes premium-shine{0%,60%{left:-150%;}100%{left:200%;}}
+input[type=range]{-webkit-appearance:none;width:100%;background:transparent;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;height:20px;width:20px;border-radius:50%;background:#fff;cursor:pointer;margin-top:-8px;box-shadow:0 0 10px rgba(0,0,0,0.5);}
+input[type=range]::-webkit-slider-runnable-track{width:100%;height:4px;cursor:pointer;background:rgba(255,255,255,0.2);border-radius:2px;}
+input[type=range]:focus{outline:none;}
+.lava-glass{border-radius:50% 50% 30% 30%/60% 60% 30% 30%;background:linear-gradient(135deg,rgba(255,255,255,0.08) 0%,rgba(255,255,255,0.01) 100%);border:2px solid rgba(255,255,255,0.15);border-top:1px solid rgba(255,255,255,0.3);border-left:1px solid rgba(255,255,255,0.2);box-shadow:inset 10px 0 20px rgba(255,255,255,0.1),inset -10px 0 20px rgba(0,0,0,0.5),0 20px 40px rgba(0,0,0,0.8);position:relative;overflow:hidden;backdrop-filter:blur(2px);z-index:20;}
+.lava-blobs-container{position:absolute;inset:-20px;filter:url('#goo');padding:20px;}
+.lava-blob-base{position:absolute;bottom:0;height:50px;background:var(--flame-core);border-radius:50%;transition:background 1s ease,filter 1s ease;}
+.lava-blob{position:absolute;background:var(--flame-core);border-radius:50%;transform-origin:center;transition:background 1s ease,filter 1s ease;}
+.lava-blob.active-glow{filter:brightness(1.2);background:var(--particle-color);}
+.blob-1{width:55px;height:55px;left:35px;bottom:10px;animation:float-lava-1 14s cubic-bezier(0.4,0.1,0.6,0.9) infinite;}
+.blob-2{width:40px;height:40px;left:65px;bottom:20px;animation:float-lava-2 18s cubic-bezier(0.4,0.1,0.6,0.9) infinite;animation-delay:3s;}
+.blob-3{width:30px;height:30px;left:45px;bottom:15px;animation:float-lava-3 22s cubic-bezier(0.4,0.1,0.6,0.9) infinite;animation-delay:7s;}
+.blob-4{width:20px;height:20px;left:75px;bottom:25px;animation:float-lava-4 12s cubic-bezier(0.4,0.1,0.6,0.9) infinite;animation-delay:1.5s;}
+@keyframes float-lava-1{0%,100%{transform:translateY(10px) scale(1.2);}50%{transform:translateY(-180px) scale(0.8);}}
+@keyframes float-lava-2{0%,100%{transform:translateY(20px) scale(0.9);}50%{transform:translateY(-160px) scale(1.3);}}
+@keyframes float-lava-3{0%,100%{transform:translateY(15px) scale(1);}50%{transform:translateY(-150px) scale(1.1);}}
+@keyframes float-lava-4{0%,100%{transform:translateY(5px) scale(1.1);}50%{transform:translateY(-190px) scale(0.9);}}
+.lava-paused .lava-blob{animation-play-state:paused;}
+.lava-overdrive-glow{position:absolute;inset:0;background:var(--flame-core);opacity:0.1;filter:blur(20px);animation:lava-pulse-glow 1s infinite alternate;z-index:10;}
+@keyframes lava-pulse-glow{0%{opacity:0.1;}100%{opacity:0.4;}}
+.particle{position:absolute;bottom:0;background:var(--particle-color);border-radius:50%;opacity:0;box-shadow:0 0 15px 4px var(--particle-color);}
+.particles-active .particle{animation:drift-up var(--duration) cubic-bezier(0.25,0.46,0.45,0.94) infinite;animation-delay:var(--delay);}
+@keyframes drift-up{0%{transform:translateY(0) scale(1) translateX(0);opacity:0;}15%{opacity:1;transform:translateY(-40px) scale(1.3) translateX(calc(10px * var(--drift)));}50%{transform:translateY(-120px) scale(0.8) translateX(calc(-15px * var(--drift)));}80%{opacity:0.2;}100%{transform:translateY(-260px) scale(0) translateX(calc(25px * var(--drift)));opacity:0;}}
+.battery-bolt{animation:battery-pulse 1s ease-in-out infinite alternate;}
+@keyframes battery-pulse{0%{transform:scale(1);opacity:0.8;}100%{transform:scale(1.2);opacity:1;}}
+.flask-glow{filter:drop-shadow(0 0 20px var(--flame-shadow));}
+.potion-liquid{animation:potion-wave 3s ease-in-out infinite alternate;}
+@keyframes potion-wave{0%{transform:translateX(0);}100%{transform:translateX(5px);}}

@@ -1,0 +1,599 @@
+import { useMemo, type CSSProperties, type ReactElement } from 'react';
+import type { ThemeProps } from '../types';
+import { treeBranches, treeLeaves, mazeWalls, mazePath, cityLayout } from '../constants/animationData';
+
+interface ThemeViewProps extends ThemeProps {
+  currentTheme: string;
+  growth: number;
+  getScale: (start: number, end: number) => number;
+  getDrawProgress: (start: number, end: number) => number;
+  getOrigamiPoints: (polyId: string) => string;
+}
+
+const iso = (x: number, y: number, z: number) => {
+  const angle = Math.PI / 6;
+  return { x: (x - y) * Math.cos(angle), y: (x + y) * Math.sin(angle) - z };
+};
+const isoSolid = { top: '#2c2c35', left: '#1e1e24', right: '#0f0f13' };
+
+const renderIsoBlock = (x: number, y: number, z: number, w: number, d: number, h: number, colors: { top: string; left: string; right: string }, stroke = 'none', strokeWidth = 0, key: string): ReactElement | null => {
+  if (h <= 0.01) return null;
+  const pTL = iso(x, y, z+h), pTR = iso(x+w, y, z+h), pBR = iso(x+w, y+d, z+h), pBL = iso(x, y+d, z+h);
+  const pB_BL = iso(x, y+d, z), pB_BR = iso(x+w, y+d, z), pB_TR = iso(x+w, y, z);
+  return (
+    <g key={key}>
+      <polygon points={`${pBL.x},${pBL.y} ${pBR.x},${pBR.y} ${pB_BR.x},${pB_BR.y} ${pB_BL.x},${pB_BL.y}`} fill={colors.left} stroke={stroke} strokeWidth={strokeWidth} strokeLinejoin="round" />
+      <polygon points={`${pBR.x},${pBR.y} ${pTR.x},${pTR.y} ${pB_TR.x},${pB_TR.y} ${pB_BR.x},${pB_BR.y}`} fill={colors.right} stroke={stroke} strokeWidth={strokeWidth} strokeLinejoin="round" />
+      <polygon points={`${pTL.x},${pTL.y} ${pTR.x},${pTR.y} ${pBR.x},${pBR.y} ${pBL.x},${pBL.y}`} fill={colors.top} stroke={stroke} strokeWidth={strokeWidth} strokeLinejoin="round" />
+    </g>
+  );
+};
+
+const renderGear = (x: number, y: number, radius: number, teeth: number, color: string, isReverse: boolean, speed: number, baseRotation: number, key: string, isActive: boolean): ReactElement => {
+  const rects = [];
+  for (let i = 0; i < teeth / 2; i++) {
+    rects.push(<rect key={i} x={-radius * 1.15} y={-radius * 0.15} width={radius * 2.3} height={radius * 0.3} rx="2" fill={color} transform={`rotate(${(180 / (teeth / 2)) * i})`} />);
+  }
+  return (
+    <g key={key} transform={`translate(${x}, ${y})`}>
+      <g className={isReverse ? 'gear-spin-reverse' : 'gear-spin'} style={{ '--speed': `${speed}s`, animationPlayState: isActive ? 'running' : 'paused' } as CSSProperties}>
+        <g transform={`rotate(${baseRotation})`}>
+          <circle cx="0" cy="0" r={radius} fill={color} />
+          {rects}
+          <circle cx="0" cy="0" r={radius * 0.65} fill="#050505" />
+          <circle cx="0" cy="0" r={radius * 0.3} fill={color} />
+          <circle cx="0" cy="0" r={radius * 0.1} fill="#050505" />
+          <rect x={-radius * 0.65} y={-radius * 0.08} width={radius * 1.3} height={radius * 0.16} fill={color} />
+          <rect x={-radius * 0.65} y={-radius * 0.08} width={radius * 1.3} height={radius * 0.16} fill={color} transform="rotate(90)" />
+        </g>
+      </g>
+    </g>
+  );
+};
+
+export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime, isActive, timeLeft, isCmp, formatTime, growth, getScale, getDrawProgress, getOrigamiPoints }: ThemeViewProps): ReactElement | null {
+  const blackHoleParticles = useMemo(() => Array.from({ length: 45 }).map((_, i) => {
+    const angle = Math.random() * Math.PI * 2;
+    const distance = 80 + Math.random() * 120;
+    return { id: i, tx: `${Math.cos(angle) * distance}px`, ty: `${Math.sin(angle) * distance}px`, delay: Math.random() * 3, duration: 2 + Math.random() * 3, size: `${1 + Math.random() * 3}px` };
+  }), []);
+
+  const rubikCubies = useMemo(() => {
+    const cubies: Array<{id:string;x:number;y:number;z:number;solveTime:number;scrambledTop:string;scrambledRight:string;scrambledLeft:string;solvedTop:string;solvedRight:string;solvedLeft:string}> = [];
+    const baseColors = ['#f4f4f5','#f97316','#0ea5e9','#ef4444','#22c55e','#eab308'];
+    let cIdx = 0;
+    for (let z = 0; z < 3; z++) for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
+      if (x !== 2 && y !== 2 && z !== 2) continue;
+      cIdx++;
+      cubies.push({ id: `c_${x}_${y}_${z}`, x, y, z, solveTime: 10 + ((x*17+y*23+z*31) % 80), scrambledTop: baseColors[(cIdx*3)%6], scrambledRight: baseColors[(cIdx*5+1)%6], scrambledLeft: baseColors[(cIdx*7+2)%6], solvedTop: '#f4f4f5', solvedRight: '#0ea5e9', solvedLeft: '#f97316' });
+    }
+    return cubies;
+  }, []);
+
+  const cssVars = {
+    '--flame-core': modeData.flameCore,
+    '--ring-color': modeData.ringColor,
+    '--particle-color': modeData.particleColor,
+    '--flame-shadow': modeData.shadow,
+    '--glow-size': isActive ? '20px' : '8px',
+  } as CSSProperties;
+
+  switch (currentTheme) {
+    case 'candle': {
+      const meltPct = 1 - smoothProgress / 100;
+      const candleH = 160 - meltPct * 80;
+      return (
+        <div className="relative flex flex-col items-center justify-end h-full">
+          <div className="relative flex flex-col items-center">
+            <div className="relative mb-0" style={{ width: 40, height: 60 }}>
+              <div className="candle-flame-outer absolute inset-0 rounded-full" style={{ background: `radial-gradient(ellipse at 50% 80%, ${modeData.ringColor}, transparent)`, borderRadius: '50% 50% 30% 30%' }} />
+              <div className="candle-flame-core absolute" style={{ left: '25%', right: '25%', bottom: '10%', top: '20%', background: `radial-gradient(ellipse at 50% 80%, ${modeData.flameCore}, ${modeData.particleColor}, ${modeData.ringColor})`, borderRadius: '50% 50% 30% 30%', boxShadow: `0 0 30px 10px ${modeData.glow1}` }} />
+            </div>
+            <div className="relative" style={{ width: 44, height: candleH, background: `linear-gradient(to right, rgba(255,255,255,0.05), rgba(255,255,255,0.15), rgba(255,255,255,0.05))`, backgroundColor: '#1a1a2e', borderRadius: 4, borderTop: `3px solid ${modeData.flameCore}`, boxShadow: `0 0 20px ${modeData.glow1}` }}>
+              {[0,1,2].map(i => (
+                <div key={i} className="candle-drip absolute" style={{ left: `${20 + i*25}%`, top: 0, width: 6, height: 20, background: modeData.flameCore, borderRadius: '0 0 50% 50%', '--dur': `${3+i*1.5}s`, '--del': `${i*1.2}s`, '--dist': `${20+i*8}px` } as CSSProperties} />
+              ))}
+            </div>
+            <div style={{ width: 70, height: 8, background: '#27272a', borderRadius: 4, marginTop: -2 }} />
+          </div>
+        </div>
+      );
+    }
+
+    case 'hourglass': {
+      const fill = smoothProgress / 100;
+      const topSand = fill;
+      const botSand = 1 - fill;
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 100 180" width="140" height="240">
+            <defs>
+              <linearGradient id="hg-glass" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="rgba(255,255,255,0.15)" />
+                <stop offset="50%" stopColor="rgba(255,255,255,0.05)" />
+                <stop offset="100%" stopColor="rgba(255,255,255,0.1)" />
+              </linearGradient>
+              <clipPath id="top-clip"><rect x="10" y="5" width="80" height="82" /></clipPath>
+              <clipPath id="bot-clip"><rect x="10" y="93" width="80" height="82" /></clipPath>
+            </defs>
+            <rect x="5" y="0" width="90" height="8" rx="4" fill={modeData.ringColor} opacity="0.8" />
+            <rect x="5" y="172" width="90" height="8" rx="4" fill={modeData.ringColor} opacity="0.8" />
+            <line x1="10" y1="8" x2="50" y2="88" stroke={modeData.ringColor} strokeWidth="2" opacity="0.4" />
+            <line x1="90" y1="8" x2="50" y2="88" stroke={modeData.ringColor} strokeWidth="2" opacity="0.4" />
+            <line x1="10" y1="172" x2="50" y2="92" stroke={modeData.ringColor} strokeWidth="2" opacity="0.4" />
+            <line x1="90" y1="172" x2="50" y2="92" stroke={modeData.ringColor} strokeWidth="2" opacity="0.4" />
+            <polygon points={`10,8 90,8 ${50+(topSand*40)},${8+(topSand*78)} ${50-(topSand*40)},${8+(topSand*78)}`} fill={modeData.particleColor} opacity="0.8" clipPath="url(#top-clip)" />
+            <polygon points={`${50-(botSand*40)},${172-(botSand*78)} ${50+(botSand*40)},${172-(botSand*78)} 90,172 10,172`} fill={modeData.particleColor} opacity="0.9" clipPath="url(#bot-clip)" />
+            {isActive && fill > 0.02 && (
+              <circle cx="50" cy="90" r="2" fill={modeData.flameCore} opacity="0.9" className="shishi-drop" />
+            )}
+            <polygon points="10,8 90,8 50,88" fill="url(#hg-glass)" clipPath="url(#top-clip)" />
+            <polygon points="10,172 90,172 50,92" fill="url(#hg-glass)" clipPath="url(#bot-clip)" />
+          </svg>
+        </div>
+      );
+    }
+
+    case 'origami': {
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 100 100" width="200" height="200" style={{ filter: `drop-shadow(0 0 20px ${modeData.shadow})` }}>
+            {(['poly1','poly2','poly3','poly4'] as const).map((id, i) => (
+              <polygon key={id} points={getOrigamiPoints(id)}
+                fill={i % 2 === 0 ? modeData.glow1 : modeData.glow2}
+                stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.9" />
+            ))}
+            <polygon points={getOrigamiPoints('poly2')} fill="none" stroke={modeData.flameCore} strokeWidth="0.3" opacity="0.3" />
+          </svg>
+        </div>
+      );
+    }
+
+    case 'tree': {
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 200 300" width="160" height="240" style={{ overflow: 'visible' }}>
+            {treeBranches.map(b => {
+              const prog = getDrawProgress(b.s, b.e);
+              return (
+                <path key={b.id} d={b.d} fill="none" stroke={modeData.ringColor} strokeWidth={b.w}
+                  strokeLinecap="round" strokeDasharray="1000" strokeDashoffset={prog * 10}
+                  style={{ filter: `drop-shadow(0 0 6px ${modeData.shadow})`, transition: 'stroke-dashoffset 0.5s ease' }} />
+              );
+            })}
+            {treeLeaves.map((leaf, i) => {
+              const sc = getScale(leaf.s, leaf.e) * leaf.sc;
+              return (
+                <ellipse key={i} cx={leaf.x} cy={leaf.y} rx={10 * sc} ry={14 * sc}
+                  fill={modeData.particleColor} opacity={sc * 0.8}
+                  transform={`rotate(${leaf.r}, ${leaf.x}, ${leaf.y})`}
+                  style={{ filter: `drop-shadow(0 0 4px ${modeData.glow1})`, transition: 'all 0.5s ease' }} />
+              );
+            })}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'lava': {
+      return (
+        <div className="flex flex-col items-center justify-center h-full gap-0" style={cssVars}>
+          <div style={{ width: 60, height: 14, background: 'linear-gradient(to right, #27272a, #52525b, #27272a)', borderRadius: '6px 6px 0 0', border: '1px solid #18181b' }} />
+          <div className={`lava-glass ${!isActive ? 'lava-paused' : ''}`} style={{ width: 90, height: 200 }}>
+            <div className="lava-blobs-container">
+              <div className="lava-blob-base" style={{ left: 12, right: 12 }} />
+              {[1,2,3,4].map(i => (
+                <div key={i} className={`lava-blob blob-${i} ${isCmp ? 'active-glow' : ''}`} />
+              ))}
+            </div>
+            {isCmp && <div className="lava-overdrive-glow" />}
+          </div>
+          <div style={{ width: 100, height: 28, background: 'linear-gradient(to right, #18181b, #3f3f46, #18181b)', borderRadius: '0 0 15px 15px', border: '1px solid #09090b' }} />
+        </div>
+      );
+    }
+
+    case 'vinyl': {
+      return (
+        <div className="flex items-center justify-center h-full" style={cssVars}>
+          <div style={{ position: 'relative', width: 200, height: 200 }}>
+            <svg viewBox="0 0 200 200" width="200" height="200"
+              className={isActive ? 'vinyl-record' : 'vinyl-record vinyl-paused'}
+              style={{ '--speed': '3s' } as CSSProperties}>
+              <circle cx="100" cy="100" r="95" fill="#111" stroke={modeData.ringColor} strokeWidth="1" />
+              {[85,70,55,40].map((r,i) => (
+                <circle key={i} cx="100" cy="100" r={r} fill="none" stroke={modeData.ringColor} strokeWidth="0.5" opacity={0.3-i*0.05} />
+              ))}
+              <circle cx="100" cy="100" r="20" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="2" />
+              <circle cx="100" cy="100" r="6" fill={modeData.flameCore} />
+              <circle cx="100" cy="100" r="2" fill="#000" />
+            </svg>
+            <svg style={{ position: 'absolute', top: 0, left: 0 }} viewBox="0 0 200 200" width="200" height="200">
+              <line x1="170" y1="20" x2="115" y2="105" stroke={modeData.ringColor} strokeWidth="3" strokeLinecap="round" style={{ filter: `drop-shadow(0 0 8px ${modeData.shadow})` }} />
+              <circle cx="170" cy="20" r="8" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1.5" />
+              <circle cx="115" cy="105" r="4" fill={modeData.flameCore} />
+            </svg>
+            {isActive && ['n-1','n-2','n-3'].map(cls => (
+              <div key={cls} className={`music-note ${cls}`} style={{ position: 'absolute', bottom: 20 }}>♪</div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    case 'bomb': {
+      const fuseLen = 80;
+      const fuseDash = fuseLen - (fuseLen * (1 - smoothProgress / 100));
+      const danger = smoothProgress < 20;
+      return (
+        <div className="flex items-center justify-center h-full" style={cssVars}>
+          <div style={{ position: 'relative', width: 200, height: 220 }}>
+            <svg viewBox="0 0 200 220" width="200" height="220">
+              <path d="M 100 40 C 120 10, 150 20, 155 5" fill="none" stroke="#8B4513" strokeWidth="3" strokeLinecap="round" strokeDasharray={fuseLen} strokeDashoffset={fuseDash} className="bomb-fuse" />
+              {isActive && smoothProgress > 2 && (
+                <circle cx="155" cy="5" r="5" fill={modeData.flameCore} style={{ filter: `drop-shadow(0 0 8px ${modeData.ringColor})` }} className="candle-flame-core" />
+              )}
+              <circle cx="100" cy="130" r="70" fill={danger ? '#1a0000' : '#111'} stroke={danger ? '#ef4444' : modeData.ringColor} strokeWidth={danger ? 3 : 1.5} style={{ filter: danger ? 'drop-shadow(0 0 20px #ef4444)' : 'none', transition: 'all 0.3s' }} />
+              <text x="100" y="138" textAnchor="middle" fontSize="32" fontWeight="bold" fill={danger ? '#ef4444' : modeData.flameCore} fontFamily="monospace" style={{ filter: danger ? 'drop-shadow(0 0 10px #ef4444)' : 'none' }}>
+                {formatTime(timeLeft)}
+              </text>
+              <circle cx="100" cy="130" r="60" fill="none" stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.3" />
+              <circle cx="75" cy="110" r="8" fill="rgba(255,255,255,0.05)" />
+            </svg>
+          </div>
+        </div>
+      );
+    }
+
+    case 'blackhole': {
+      return (
+        <div className="flex items-center justify-center h-full" style={{ position: 'relative' }}>
+          <svg viewBox="0 0 200 200" width="200" height="200" style={{ overflow: 'visible' }}>
+            <defs>
+              <radialGradient id="bh-grad">
+                <stop offset="0%" stopColor="#000" stopOpacity="1" />
+                <stop offset="40%" stopColor={modeData.glow2} stopOpacity="0.8" />
+                <stop offset="100%" stopColor="transparent" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            {[90,75,60,45].map((r,i) => (
+              <ellipse key={i} cx="100" cy="100" rx={r} ry={r*0.3} fill="none"
+                stroke={i===0 ? modeData.ringColor : modeData.particleColor}
+                strokeWidth={3-i*0.5} opacity={0.8-i*0.15}
+                style={{ filter: `drop-shadow(0 0 ${10-i*2}px ${modeData.shadow})` }}
+                className="blackhole-swirl" />
+            ))}
+            <circle cx="100" cy="100" r="35" fill="url(#bh-grad)" />
+            <circle cx="100" cy="100" r="20" fill="#000" style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})` }} />
+            {blackHoleParticles.slice(0,20).map(p => (
+              <circle key={p.id} cx="100" cy="100" r={parseFloat(p.size)} fill={modeData.particleColor}
+                style={{ animation: `spiral-in ${p.duration}s ${p.delay}s infinite ease-in`, '--startX': p.tx, '--startY': p.ty } as CSSProperties} />
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'gears': {
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 200 200" width="200" height="200">
+            {renderGear(70, 90, 45, 16, modeData.ringColor, false, 4, 0, 'g1', isActive)}
+            {renderGear(145, 65, 28, 12, modeData.particleColor, true, 2.5, 15, 'g2', isActive)}
+            {renderGear(148, 135, 22, 10, modeData.flameCore, false, 2, 5, 'g3', isActive)}
+            {renderGear(30, 150, 18, 8, modeData.particleColor, true, 1.5, 0, 'g4', isActive)}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'space': {
+      const launched = smoothProgress < 5;
+      return (
+        <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
+          <svg viewBox="0 0 200 260" width="170" height="220" style={{ overflow: 'visible' }}>
+            {Array.from({length:20}).map((_,i) => (
+              <circle key={i} cx={Math.sin(i*37)*90+100} cy={Math.cos(i*53)*110+110} r="1" fill="white" opacity={0.3+Math.sin(fractalTime+i)*0.3} />
+            ))}
+            {!launched && (
+              <g>
+                <rect x="70" y="210" width="60" height="8" rx="2" fill={modeData.ringColor} opacity="0.8" />
+                <rect x="85" y="200" width="8" height="10" rx="1" fill={modeData.ringColor} opacity="0.6" transform="rotate(-35, 89, 205)" />
+                <rect x="107" y="200" width="8" height="10" rx="1" fill={modeData.ringColor} opacity="0.6" transform="rotate(35, 111, 205)" />
+              </g>
+            )}
+            <g transform={launched ? `translate(0, -500)` : 'translate(0,0)'} style={{ transition: launched ? 'transform 3s cubic-bezier(0.4,0,0.2,1)' : 'none' }}>
+              <polygon points="100,120 88,200 112,200" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1.5" />
+              <ellipse cx="100" cy="120" rx="12" ry="20" fill={modeData.glow2} stroke={modeData.ringColor} strokeWidth="1.5" />
+              <ellipse cx="100" cy="125" rx="6" ry="6" fill={modeData.flameCore} opacity="0.8" />
+              <polygon points="88,180 78,200 88,200" fill={modeData.ringColor} opacity="0.6" />
+              <polygon points="112,180 122,200 112,200" fill={modeData.ringColor} opacity="0.6" />
+              {isActive && (
+                <ellipse cx="100" cy="205" rx="8" ry="20" fill={modeData.ringColor} opacity="0.9" className="main-flame" style={{ filter: `drop-shadow(0 0 12px ${modeData.shadow})` }} />
+              )}
+            </g>
+          </svg>
+        </div>
+      );
+    }
+
+    case 'battery': {
+      const fillH = (1 - smoothProgress / 100) * 160;
+      const fillColor = smoothProgress > 60 ? '#22c55e' : smoothProgress > 30 ? modeData.ringColor : '#ef4444';
+      return (
+        <div className="flex items-center justify-center h-full" style={cssVars}>
+          <svg viewBox="0 0 100 220" width="100" height="220">
+            <rect x="35" y="5" width="30" height="10" rx="4" fill={modeData.ringColor} opacity="0.7" />
+            <rect x="10" y="15" width="80" height="190" rx="10" fill="none" stroke={modeData.ringColor} strokeWidth="3" style={{ filter: `drop-shadow(0 0 10px ${modeData.shadow})` }} />
+            <rect x="16" y={205-fillH} width="68" height={fillH} rx="6" fill={fillColor} style={{ transition: 'all 0.5s ease', filter: `drop-shadow(0 0 8px ${fillColor})` }} />
+            {isCmp && (
+              <text x="50" y="115" textAnchor="middle" fontSize="24" fill="white" fontWeight="bold" className="battery-bolt">⚡</text>
+            )}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'blocks': {
+      const filled = Math.floor((1 - smoothProgress / 100) * 16);
+      const cols = 4, rows = 4, bW = 36, bH = 20, gap = 2;
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 160 100" width="220" height="140">
+            {Array.from({length: rows}).map((_,r) => Array.from({length: cols}).map((_,c) => {
+              const idx = r * cols + c;
+              const isFilled = idx < filled;
+              const colors = [modeData.particleColor, modeData.ringColor, modeData.flameCore];
+              return (
+                <rect key={`${r}-${c}`} x={c*(bW+gap)} y={r*(bH+gap)} width={bW} height={bH} rx="3"
+                  fill={isFilled ? colors[idx % 3] : 'rgba(255,255,255,0.05)'}
+                  stroke={isFilled ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.1)'}
+                  strokeWidth="1.5"
+                  style={{ filter: isFilled ? `drop-shadow(0 0 6px ${colors[idx%3]})` : 'none', transition: 'all 0.4s ease' }} />
+              );
+            }))}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'construction': {
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="-120 -120 240 240" width="220" height="220">
+            {cityLayout.map(b => {
+              const h = b.h * Math.max(0, Math.min(1, (growth - b.start) / (b.end - b.start)));
+              if (h < 0.5) return null;
+              const colors = b.id === 'main' ? { top: modeData.glow1, left: modeData.glow2, right: 'rgba(0,0,0,0.3)' } : isoSolid;
+              return renderIsoBlock(b.x, b.y, 0, b.w, b.d, h, colors, modeData.ringColor, 0.5, b.id);
+            })}
+            {renderIsoBlock(-90, -90, -5, 180, 180, 5, { top: 'rgba(255,255,255,0.02)', left: 'rgba(0,0,0,0.5)', right: 'rgba(0,0,0,0.3)' }, 'none', 0, 'ground')}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'icecube': {
+      const melt = 1 - smoothProgress / 100;
+      const iceH = 160 * (1 - melt * 0.7);
+      const iceW = 100 + melt * 20;
+      const pudW = 40 + melt * 80;
+      return (
+        <div className="flex flex-col items-center justify-end h-full pb-8">
+          <svg viewBox="0 0 200 220" width="180" height="200">
+            <ellipse cx="100" cy="200" rx={pudW/2} ry={10} fill={modeData.glow1} opacity={0.6+melt*0.3} style={{ transition: 'all 0.5s ease' }} />
+            {[0,1,2].map(i => (
+              <ellipse key={i} cx="100" cy="200" rx={pudW/2*(1+i*0.3)} ry={10*(1+i*0.3)} fill="none" stroke={modeData.ringColor} strokeWidth="1" opacity={0.4-i*0.12} className="water-ripple" style={{ '--del': `${i*0.8}s` } as CSSProperties} />
+            ))}
+            <rect x={100-iceW/2} y={200-iceH} width={iceW} height={iceH} rx="8"
+              fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="2"
+              style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})`, transition: 'all 0.5s ease' }} />
+            <rect x={100-iceW/2+8} y={200-iceH+10} width={iceW*0.25} height={iceH*0.6} rx="4" fill="rgba(255,255,255,0.15)" className="ice-inner-shine" />
+            {[0,1].map(i => (
+              <circle key={i} cx={100-15+i*30} cy={200-iceH} r="4" fill={modeData.particleColor} className="ice-drop"
+                style={{ '--dur': `${2+i}s`, '--del': `${i*0.7}s`, '--dist': `${iceH}px` } as CSSProperties} />
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'volcano': {
+      const erupting = isActive && smoothProgress < 30;
+      return (
+        <div className="flex items-center justify-end h-full flex-col pb-0" style={cssVars}>
+          <svg viewBox="0 0 200 200" width="200" height="200" className={erupting ? 'volcano-shake-anim' : ''}>
+            {erupting && [0,1,2,3].map(i => (
+              <g key={i}>
+                <ellipse cx={100+Math.sin(i*90)*15} cy={60} rx="6" ry="6" fill={modeData.particleColor}
+                  className="lava-bomb" style={{ '--dur': `${0.8+i*0.2}s`, '--tx': `${Math.sin(i*90)*60}px`, '--ty': `-${40+i*20}px` } as CSSProperties} />
+              </g>
+            ))}
+            {erupting && (
+              <rect x="94" y="10" width="12" height="50" rx="6" fill={modeData.ringColor} opacity="0.9"
+                className="eruption-beam" style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})` }} />
+            )}
+            <polygon points="100,55 30,190 170,190" fill="linear-gradient" />
+            <defs><linearGradient id="vol-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3f1515" /><stop offset="100%" stopColor="#1a0a0a" /></linearGradient></defs>
+            <polygon points="100,55 30,190 170,190" fill="url(#vol-grad)" />
+            <path d={`M 100 55 C 90 80, 75 100, 70 130 C 65 155, 60 170, 55 190`} fill="none" stroke={modeData.ringColor} strokeWidth="8" strokeLinecap="round" opacity={erupting ? 1 : 0.3} style={{ filter: `drop-shadow(0 0 10px ${modeData.shadow})`, transition: 'opacity 0.5s' }} />
+            <path d={`M 100 55 C 110 80, 118 100, 120 130 C 124 155, 128 170, 132 190`} fill="none" stroke={modeData.particleColor} strokeWidth="5" strokeLinecap="round" opacity={erupting ? 0.8 : 0.2} style={{ transition: 'opacity 0.5s' }} />
+            <ellipse cx="100" cy="58" rx="20" ry="8" fill="#0a0000" stroke={modeData.ringColor} strokeWidth="2" style={{ filter: erupting ? `drop-shadow(0 0 20px ${modeData.shadow})` : 'none' }} />
+            {!erupting && [0,1].map(i => (
+              <ellipse key={i} cx={100+(i-0.5)*10} cy={40-i*15} rx={8+i*4} ry={8+i*4} fill="rgba(80,80,80,0.3)"
+                className="volcano-smoke" style={{ '--dx': `${(i-0.5)*20}px` } as CSSProperties} />
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'jellyfish': {
+      return (
+        <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
+          <svg viewBox="0 0 200 240" width="180" height="220" style={{ overflow: 'visible' }}>
+            <defs>
+              <radialGradient id="jelly-grad" cx="50%" cy="30%">
+                <stop offset="0%" stopColor={modeData.flameCore} stopOpacity="0.6" />
+                <stop offset="100%" stopColor={modeData.glow2} stopOpacity="0.3" />
+              </radialGradient>
+            </defs>
+            <g className="jelly-body">
+              <path d="M 100 40 C 60 40, 30 70, 30 100 C 30 120, 100 130, 100 130 C 100 130, 170 120, 170 100 C 170 70, 140 40, 100 40 Z"
+                fill="url(#jelly-grad)" stroke={modeData.ringColor} strokeWidth="1.5" style={{ filter: `drop-shadow(0 0 20px ${modeData.shadow})` }} />
+              <path d="M 100 55 C 75 55, 55 75, 55 95 C 55 108, 100 115, 100 115 C 100 115, 145 108, 145 95 C 145 75, 125 55, 100 55 Z"
+                fill="none" stroke={modeData.ringColor} strokeWidth="0.8" opacity="0.5" />
+              {[-30,-15,0,15,30].map((x,i) => (
+                <g key={i} className="tentacle" style={{ '--dur': `${2+i*0.4}s`, '--del': `${i*0.3}s` } as CSSProperties}>
+                  <path d={`M ${100+x} 128 C ${100+x+5} 155, ${100+x-5} 175, ${100+x} 200`}
+                    fill="none" stroke={modeData.particleColor} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+                </g>
+              ))}
+            </g>
+          </svg>
+        </div>
+      );
+    }
+
+    case 'potion': {
+      const liquidH = (1 - smoothProgress / 100) * 120;
+      return (
+        <div className="flex items-center justify-center h-full" style={cssVars}>
+          <svg viewBox="0 0 120 180" width="140" height="210" className="flask-glow">
+            <defs>
+              <clipPath id="flask-clip">
+                <path d="M 60 20 L 60 60 C 30 80, 15 110, 15 140 C 15 165, 35 175, 60 175 C 85 175, 105 165, 105 140 C 105 110, 90 80, 60 60 L 60 20 Z" />
+              </clipPath>
+            </defs>
+            <path d="M 60 20 L 60 60 C 30 80, 15 110, 15 140 C 15 165, 35 175, 60 175 C 85 175, 105 165, 105 140 C 105 110, 90 80, 60 60 L 60 20 Z"
+              fill="rgba(255,255,255,0.04)" stroke={modeData.ringColor} strokeWidth="2" />
+            <rect x="15" y={175-liquidH} width="90" height={liquidH} fill={modeData.glow1} clipPath="url(#flask-clip)"
+              className="potion-liquid" style={{ filter: `drop-shadow(0 0 10px ${modeData.shadow})` }} />
+            {[0,1,2].map(i => (
+              <circle key={i} cx={35+i*25} cy={165-liquidH/2} r={4+i*2} fill={modeData.particleColor} opacity="0.6"
+                className="potion-bubble" style={{ '--dur': `${1.5+i*0.5}s`, '--tx': `${(i-1)*10}px` } as CSSProperties} />
+            ))}
+            <rect x="50" y="5" width="20" height="20" rx="3" fill="rgba(255,255,255,0.05)" stroke={modeData.ringColor} strokeWidth="1.5" />
+            <path d="M 25 100 C 20 120, 18 140, 20 160" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+        </div>
+      );
+    }
+
+    case 'cyberpunk': {
+      return (
+        <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
+          <svg viewBox="0 0 200 200" width="200" height="200" style={{ overflow: 'visible' }}>
+            {[
+              {x:10,w:30,h:120}, {x:45,w:20,h:80}, {x:70,w:35,h:150}, {x:110,w:25,h:100}, {x:140,w:30,h:130}, {x:175,w:20,h:90}
+            ].map((b,i) => (
+              <g key={i}>
+                <rect x={b.x} y={200-b.h} width={b.w} height={b.h} fill="#0a0a12" stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.8" />
+                {Array.from({length: Math.floor(b.h/12)}).map((_,j) => (
+                  j % 3 !== 0 && <rect key={j} x={b.x+4} y={200-b.h+j*12+3} width={4} height={4} fill={Math.random()>0.5 ? modeData.ringColor : modeData.particleColor} opacity="0.7" />
+                ))}
+                {i % 2 === 0 && <line x1={b.x+b.w/2} y1={200-b.h} x2={b.x+b.w/2} y2={200-b.h-15} stroke={modeData.ringColor} strokeWidth="1" className="cyber-neon" />}
+              </g>
+            ))}
+            <rect x="75" y="55" width="50" height="15" rx="3" fill="none" stroke={modeData.ringColor} strokeWidth="1.5" className="cyber-neon" style={{ filter: `drop-shadow(0 0 8px ${modeData.shadow})` }} />
+            <text x="100" y="66" textAnchor="middle" fontSize="8" fill={modeData.flameCore} fontFamily="monospace">VELAFLOW</text>
+            {isActive && Array.from({length:15}).map((_,i) => (
+              <line key={i} x1={10+i*13} y1={-5+(i*7)%30} x2={8+i*13} y2={15+(i*7)%30}
+                stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.4"
+                className="cyber-rain" style={{ animationDuration: `${0.6+i*0.05}s`, animationDelay: `${i*0.1}s` }} />
+            ))}
+            <rect x="0" y="195" width="200" height="5" fill={modeData.glow1} />
+          </svg>
+        </div>
+      );
+    }
+
+    case 'prism': {
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 200 200" width="200" height="200">
+            <polygon points="100,30 150,130 50,130" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="2"
+              style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})` }} />
+            <line x1="30" y1="80" x2="75" y2="80" stroke="white" strokeWidth="3" strokeLinecap="round"
+              style={{ filter: 'drop-shadow(0 0 8px white)' }} />
+            {[modeData.ringColor, modeData.particleColor, modeData.flameCore].map((c,i) => (
+              <line key={i} x1="125" y1="80" x2={160+i*10} y2={60+i*25}
+                stroke={c} strokeWidth="2.5" strokeLinecap="round"
+                style={{ filter: `drop-shadow(0 0 8px ${c})`, opacity: smoothProgress < 5 ? 1 : 0.7 }} />
+            ))}
+            <circle cx="100" cy="80" r="5" fill={modeData.flameCore} className="prism-spark"
+              style={{ filter: `drop-shadow(0 0 12px ${modeData.flameCore})` }} />
+          </svg>
+        </div>
+      );
+    }
+
+    case 'rubik': {
+      const solved = smoothProgress < 10;
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="-70 -80 200 200" width="200" height="200" className={solved ? 'rubik-solved' : 'rubik-float'}>
+            {rubikCubies.map(c => {
+              const isSolved = growth >= c.solveTime;
+              const topC = isSolved ? c.solvedTop : c.scrambledTop;
+              const rightC = isSolved ? c.solvedRight : c.scrambledRight;
+              const leftC = isSolved ? c.solvedLeft : c.scrambledLeft;
+              const s = 16, g = 1;
+              const bx = c.x * (s+g) - 25, by = c.y * (s+g) - 25;
+              return renderIsoBlock(bx, by, c.z*(s+g), s, s, s, { top: topC, left: leftC, right: rightC }, 'rgba(0,0,0,0.3)', 0.5, c.id);
+            })}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'zen': {
+      const rakeLines = Math.floor((1 - smoothProgress / 100) * 8);
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 200 160" width="200" height="160">
+            <rect x="10" y="10" width="180" height="140" rx="8" fill="rgba(255,255,255,0.03)" stroke={modeData.ringColor} strokeWidth="1" opacity="0.5" />
+            {Array.from({length: rakeLines}).map((_,i) => (
+              <path key={i} d={`M ${20+i*20} 20 C ${20+i*20-10} 80, ${20+i*20+10} 100, ${20+i*20} 140`}
+                fill="none" stroke={modeData.ringColor} strokeWidth="1" opacity="0.4"
+                style={{ filter: `drop-shadow(0 0 3px ${modeData.shadow})` }} />
+            ))}
+            <ellipse cx="80" cy="90" rx="20" ry="14" fill={modeData.glow2} stroke={modeData.ringColor} strokeWidth="1.5" style={{ filter: `drop-shadow(0 0 10px ${modeData.shadow})` }} />
+            <ellipse cx="140" cy="70" rx="14" ry="10" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1" />
+            <ellipse cx="60" cy="120" rx="10" ry="7" fill={modeData.glow2} stroke={modeData.ringColor} strokeWidth="1" opacity="0.7" />
+            {[25,35,45].map(r => (
+              <ellipse key={r} cx="80" cy="90" rx={r} ry={r*0.6} fill="none" stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.2" />
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'maze': {
+      const pathProgress = Math.floor((1 - smoothProgress / 100) * mazePath.length);
+      const cellSize = 13, offX = 8, offY = 8;
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 190 190" width="190" height="190">
+            {mazeWalls.map((w,i) => (
+              <line key={i} x1={offX+w[0]*cellSize} y1={offY+w[1]*cellSize} x2={offX+w[2]*cellSize} y2={offY+w[3]*cellSize}
+                stroke={modeData.ringColor} strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+            ))}
+            {mazePath.slice(0, pathProgress).map((p,i) => (
+              <circle key={i} cx={offX+p[0]*cellSize} cy={offY+p[1]*cellSize} r="2" fill={modeData.particleColor} opacity="0.6" />
+            ))}
+            {pathProgress > 0 && (
+              <circle cx={offX+mazePath[pathProgress-1][0]*cellSize} cy={offY+mazePath[pathProgress-1][1]*cellSize} r="5"
+                fill={modeData.flameCore} style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})` }} className="maze-glow" />
+            )}
+            <circle cx={offX+12*cellSize} cy={offY+12*cellSize} r="6" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1.5" />
+            <text x={offX+12*cellSize} y={offY+12*cellSize+4} textAnchor="middle" fontSize="8" fill={modeData.flameCore}>✦</text>
+          </svg>
+        </div>
+      );
+    }
+
+    default:
+      return null;
+  }
+}

@@ -43,8 +43,7 @@ struct GearsView: View {
             if vm.isActive { rotation = 360 }
         }
         .onChange(of: vm.isActive) { _, active in
-            if active { withAnimation(.linear(duration: 1).repeatForever(autoreverses: false)) { rotation += 360 } }
-            else { rotation = 0 }
+            rotation = active ? 360 : 0
         }
     }
 

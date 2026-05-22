@@ -75,11 +75,14 @@ struct VinylView: View {
             }
         }
         .onAppear {
-            if vm.isActive { rotation = 360 }
-            animateNotes()
+            if vm.isActive {
+                rotation = 360
+                animateNotes()
+            }
         }
         .onChange(of: vm.isActive) { _, active in
-            if active { withAnimation(.linear(duration: 2).repeatForever(autoreverses: false)) { rotation += 360 } }
+            rotation = active ? 360 : 0
+            if active { animateNotes() }
         }
     }
 

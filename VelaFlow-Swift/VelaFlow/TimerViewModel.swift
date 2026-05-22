@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import UserNotifications
 
+@MainActor
 class TimerViewModel: ObservableObject {
     @Published var durations: [TimerMode: Int] = Dictionary(
         uniqueKeysWithValues: TimerMode.allCases.map { ($0, $0.defaultMinutes) }
@@ -48,21 +49,30 @@ class TimerViewModel: ObservableObject {
         guard let bg = bgDate, isActive else { bgDate = nil; return }
         let elapsed = Int(Date().timeIntervalSince(bg))
         timeLeft = max(0, timeLeft - elapsed)
-        if timeLeft == 0 { pause() }
         bgDate = nil
+        if timeLeft == 0 {
+            pause()
+        } else {
+            cancelNotif()
+            scheduleNotif()
+        }
     }
 
     // MARK: - Private
 
     private func start() {
+        ticker?.invalidate()
+        ticker = nil
         isActive = true
         scheduleNotif()
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            if self.timeLeft > 0 {
-                self.timeLeft -= 1
-            } else {
-                self.pause()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.timeLeft > 0 {
+                    self.timeLeft -= 1
+                } else {
+                    self.pause()
+                }
             }
         }
     }

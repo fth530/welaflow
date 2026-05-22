@@ -3,11 +3,20 @@ import SwiftUI
 struct ControlButtonsView: View {
     @EnvironmentObject var vm: TimerViewModel
 
+    private let impact = UIImpactFeedbackGenerator(style: .medium)
+    private let lightImpact = UIImpactFeedbackGenerator(style: .light)
+
     var body: some View {
         HStack(spacing: 24) {
-            CircleButton(icon: "arrow.counterclockwise") { vm.reset() }
+            CircleButton(icon: "arrow.counterclockwise") {
+                lightImpact.impactOccurred()
+                vm.reset()
+            }
 
-            Button { vm.toggleTimer() } label: {
+            Button {
+                impact.impactOccurred()
+                vm.toggleTimer()
+            } label: {
                 ZStack {
                     Circle()
                         .fill(
