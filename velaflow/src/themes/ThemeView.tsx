@@ -435,7 +435,7 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'battery': {
-      const fillH = (1 - smoothProgress / 100) * 160;
+      const fillH = (smoothProgress / 100) * 160;
       const fillColor = smoothProgress > 60 ? '#22c55e' : smoothProgress > 30 ? modeData.ringColor : '#ef4444';
       return (
         <div className="flex items-center justify-center h-full" style={cssVars}>
@@ -452,7 +452,7 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'blocks': {
-      const filled = Math.floor((1 - smoothProgress / 100) * 16);
+      const filled = Math.floor((smoothProgress / 100) * 16);
       const cols = 4, rows = 4, bW = 36, bH = 20, gap = 2;
       return (
         <div className="flex items-center justify-center h-full">
