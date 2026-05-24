@@ -205,12 +205,17 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
       return (
         <div className="flex flex-col items-center justify-center h-full gap-0" style={cssVars}>
           <div style={{ width: 60, height: 14, background: 'linear-gradient(to right, #27272a, #52525b, #27272a)', borderRadius: '6px 6px 0 0', border: '1px solid #18181b' }} />
-          <div className={`lava-glass ${!isActive ? 'lava-paused' : ''}`} style={{ width: 90, height: 200 }}>
+          <div className={`lava-glass ${!isActive ? 'lava-paused' : ''}`}
+            style={{ width: 90, height: 200, filter: lp > 0.1 ? `drop-shadow(0 0 ${lp * 22}px ${modeData.flameCore})` : 'none' }}>
             <div className="lava-blobs-container">
               <div className="lava-blob-base" style={{ left: 12, right: 12 }} />
               {[1,2,3,4].map(i => (
                 <div key={i} className={`lava-blob blob-${i} ${isCmp ? 'active-glow' : ''}`}
-                  style={{ animationDuration: `${baseDurs[i-1] * speedF}s` }} />
+                  style={{
+                    animationDuration: `${baseDurs[i-1] * speedF}s`,
+                    background: lp > 0.65 ? modeData.particleColor : lp > 0.35 ? modeData.flameCore : modeData.ringColor,
+                    transform: `scale(${1 + lp * 0.38})`,
+                  }} />
               ))}
             </div>
             {/* Heat shimmer at bottom — intensifies with progress */}
@@ -287,7 +292,7 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
           <div style={{ position: 'relative', width: 200, height: 220 }}>
             <svg viewBox="0 0 200 220" width="200" height="220">
               <path d="M 100 40 C 120 10, 150 20, 155 5" fill="none" stroke="#8B4513" strokeWidth="3" strokeLinecap="round" strokeDasharray={fuseLen} strokeDashoffset={fuseDash} className="bomb-fuse" />
-              {isActive && smoothProgress > 2 && (
+              {isActive && smoothProgress >= 0 && (
                 <circle cx="155" cy="5" r="5" fill={modeData.flameCore} style={{ filter: `drop-shadow(0 0 8px ${modeData.ringColor})` }} className="candle-flame-core" />
               )}
               <circle cx="100" cy="130" r="70" fill={danger ? '#1a0000' : '#111'} stroke={danger ? '#ef4444' : modeData.ringColor} strokeWidth={danger ? 3 : 1.5} style={{ filter: danger ? 'drop-shadow(0 0 20px #ef4444)' : 'none', transition: 'all 0.3s' }} />
@@ -373,13 +378,26 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'space': {
-      const launched = smoothProgress < 5;
+      const sp = smoothProgress / 100;
+      const launched = sp >= 0.05;
+      const launchProg = launched ? Math.min(1, (sp - 0.05) / 0.95) : 0;
+      const rocketOffset = launchProg * -225;
+      const rocketScale = Math.max(0.28, 1 - launchProg * 0.72);
+      const starCount = Math.floor(20 + launchProg * 22);
+      const showPlanet = sp > 0.55;
+      const planetOpacity = showPlanet ? Math.min(1, (sp - 0.55) / 0.3) : 0;
       return (
         <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
           <svg viewBox="0 0 200 260" width="170" height="220" style={{ overflow: 'visible' }}>
-            {Array.from({length:20}).map((_,i) => (
-              <circle key={i} cx={Math.sin(i*37)*90+100} cy={Math.cos(i*53)*110+110} r="1" fill="white" opacity={0.3+Math.sin(fractalTime+i)*0.3} />
+            {/* Stars — more as rocket goes deeper */}
+            {Array.from({length: starCount}).map((_, i) => (
+              <circle key={i}
+                cx={Math.sin(i*37)*90+100} cy={Math.cos(i*53)*110+110}
+                r={i < 20 ? 1 : 0.7}
+                fill="white"
+                opacity={0.2 + Math.sin(fractalTime + i) * 0.35 + launchProg * 0.15} />
             ))}
+            {/* Launch pad — only before launch */}
             {!launched && (
               <g>
                 <rect x="70" y="210" width="60" height="8" rx="2" fill={modeData.ringColor} opacity="0.8" />
@@ -387,16 +405,30 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
                 <rect x="107" y="200" width="8" height="10" rx="1" fill={modeData.ringColor} opacity="0.6" transform="rotate(35, 111, 205)" />
               </g>
             )}
-            <g transform={launched ? `translate(0, -500)` : 'translate(0,0)'} style={{ transition: launched ? 'transform 3s cubic-bezier(0.4,0,0.2,1)' : 'none' }}>
-              <polygon points="100,120 88,200 112,200" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1.5" />
-              <ellipse cx="100" cy="120" rx="12" ry="20" fill={modeData.glow2} stroke={modeData.ringColor} strokeWidth="1.5" />
-              <ellipse cx="100" cy="125" rx="6" ry="6" fill={modeData.flameCore} opacity="0.8" />
-              <polygon points="88,180 78,200 88,200" fill={modeData.ringColor} opacity="0.6" />
-              <polygon points="112,180 122,200 112,200" fill={modeData.ringColor} opacity="0.6" />
-              {isActive && (
-                <ellipse cx="100" cy="205" rx="8" ry="20" fill={modeData.ringColor} opacity="0.9" className="main-flame" style={{ filter: `drop-shadow(0 0 12px ${modeData.shadow})` }} />
-              )}
-            </g>
+            {/* Rocket — continuously rises and shrinks */}
+            {sp < 0.97 && (
+              <g transform={`translate(100,${160 + rocketOffset}) scale(${rocketScale}) translate(-100,-160)`}>
+                <polygon points="100,120 88,200 112,200" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1.5" />
+                <ellipse cx="100" cy="120" rx="12" ry="20" fill={modeData.glow2} stroke={modeData.ringColor} strokeWidth="1.5" />
+                <ellipse cx="100" cy="125" rx="6" ry="6" fill={modeData.flameCore} opacity="0.8" />
+                <polygon points="88,180 78,200 88,200" fill={modeData.ringColor} opacity="0.6" />
+                <polygon points="112,180 122,200 112,200" fill={modeData.ringColor} opacity="0.6" />
+                {isActive && (
+                  <ellipse cx="100" cy="205" rx="8" ry={20 + launchProg * 12} fill={modeData.ringColor} opacity="0.9"
+                    className="main-flame" style={{ filter: `drop-shadow(0 0 ${12 + launchProg * 20}px ${modeData.shadow})` }} />
+                )}
+              </g>
+            )}
+            {/* Planet destination — appears at 55% */}
+            {showPlanet && (
+              <g opacity={planetOpacity}>
+                <circle cx="160" cy="35" r={14 + launchProg * 8}
+                  fill={modeData.glow2} stroke={modeData.ringColor} strokeWidth="1.5"
+                  style={{ filter: `drop-shadow(0 0 12px ${modeData.ringColor})` }} />
+                <ellipse cx="160" cy="35" rx={22 + launchProg * 10} ry="5"
+                  fill="none" stroke={modeData.particleColor} strokeWidth="1.5" opacity="0.7" />
+              </g>
+            )}
           </svg>
         </div>
       );
@@ -484,28 +516,54 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'volcano': {
-      const erupting = isActive && smoothProgress < 30;
+      const vp = smoothProgress / 100;
+      // Build up: smoke → glow → rivers → eruption
+      const lavaRiverOpacity = Math.max(0, (vp - 0.25) / 0.75);
+      const craterGlow = vp > 0.4 ? `drop-shadow(0 0 ${(vp - 0.4) / 0.6 * 30}px ${modeData.shadow})` : 'none';
+      const showBombs = isActive && vp > 0.55;
+      const showBeam  = isActive && vp > 0.70;
+      const shaking   = isActive && vp > 0.88;
+      const smokeOpacity = Math.max(0, 1 - (vp - 0.45) / 0.25);
+      const smokeCount = smokeOpacity > 0 ? 2 : 0;
       return (
         <div className="flex items-center justify-end h-full flex-col pb-0" style={cssVars}>
-          <svg viewBox="0 0 200 200" width="200" height="200" className={erupting ? 'volcano-shake-anim' : ''}>
-            {erupting && [0,1,2,3].map(i => (
-              <g key={i}>
-                <ellipse cx={100+Math.sin(i*90)*15} cy={60} rx="6" ry="6" fill={modeData.particleColor}
-                  className="lava-bomb" style={{ '--dur': `${0.8+i*0.2}s`, '--tx': `${Math.sin(i*90)*60}px`, '--ty': `-${40+i*20}px` } as CSSProperties} />
-              </g>
+          <svg viewBox="0 0 200 200" width="200" height="200" className={shaking ? 'volcano-shake-anim' : ''}>
+            <defs>
+              <linearGradient id="vol-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#3f1515" />
+                <stop offset="100%" stopColor="#1a0a0a" />
+              </linearGradient>
+            </defs>
+            {/* Lava bombs — only at high progress */}
+            {showBombs && [0,1,2,3].map(i => (
+              <ellipse key={i} cx={100+Math.sin(i*90)*15} cy={60} rx="6" ry="6" fill={modeData.particleColor}
+                className="lava-bomb"
+                style={{ '--dur': `${0.8+i*0.2}s`, '--tx': `${Math.sin(i*90)*60}px`, '--ty': `-${40+i*20}px` } as CSSProperties} />
             ))}
-            {erupting && (
-              <rect x="94" y="10" width="12" height="50" rx="6" fill={modeData.ringColor} opacity="0.9"
+            {/* Eruption beam — only near completion */}
+            {showBeam && (
+              <rect x="94" y="10" width="12" height="50" rx="6" fill={modeData.ringColor} opacity={Math.min(0.95, (vp - 0.7) / 0.3)}
                 className="eruption-beam" style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})` }} />
             )}
-            <polygon points="100,55 30,190 170,190" fill="linear-gradient" />
-            <defs><linearGradient id="vol-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#3f1515" /><stop offset="100%" stopColor="#1a0a0a" /></linearGradient></defs>
+            {/* Mountain */}
             <polygon points="100,55 30,190 170,190" fill="url(#vol-grad)" />
-            <path d={`M 100 55 C 90 80, 75 100, 70 130 C 65 155, 60 170, 55 190`} fill="none" stroke={modeData.ringColor} strokeWidth="8" strokeLinecap="round" opacity={erupting ? 1 : 0.3} style={{ filter: `drop-shadow(0 0 10px ${modeData.shadow})`, transition: 'opacity 0.5s' }} />
-            <path d={`M 100 55 C 110 80, 118 100, 120 130 C 124 155, 128 170, 132 190`} fill="none" stroke={modeData.particleColor} strokeWidth="5" strokeLinecap="round" opacity={erupting ? 0.8 : 0.2} style={{ transition: 'opacity 0.5s' }} />
-            <ellipse cx="100" cy="58" rx="20" ry="8" fill="#0a0000" stroke={modeData.ringColor} strokeWidth="2" style={{ filter: erupting ? `drop-shadow(0 0 20px ${modeData.shadow})` : 'none' }} />
-            {!erupting && [0,1].map(i => (
-              <ellipse key={i} cx={100+(i-0.5)*10} cy={40-i*15} rx={8+i*4} ry={8+i*4} fill="rgba(80,80,80,0.3)"
+            {/* Lava rivers — appear at 25% and intensify */}
+            <path d="M 100 55 C 90 80, 75 100, 70 130 C 65 155, 60 170, 55 190"
+              fill="none" stroke={modeData.ringColor} strokeWidth="8" strokeLinecap="round"
+              opacity={lavaRiverOpacity}
+              style={{ filter: `drop-shadow(0 0 ${lavaRiverOpacity * 12}px ${modeData.shadow})`, transition: 'opacity 0.8s' }} />
+            <path d="M 100 55 C 110 80, 118 100, 120 130 C 124 155, 128 170, 132 190"
+              fill="none" stroke={modeData.particleColor} strokeWidth="5" strokeLinecap="round"
+              opacity={lavaRiverOpacity * 0.85}
+              style={{ transition: 'opacity 0.8s' }} />
+            {/* Crater — glows brighter with progress */}
+            <ellipse cx="100" cy="58" rx="20" ry="8" fill="#0a0000"
+              stroke={modeData.ringColor} strokeWidth={1 + vp * 2}
+              style={{ filter: craterGlow, transition: 'filter 0.5s' }} />
+            {/* Smoke — only before major eruption */}
+            {Array.from({length: smokeCount}).map((_, i) => (
+              <ellipse key={i} cx={100+(i-0.5)*10} cy={40-i*15} rx={8+i*4} ry={8+i*4}
+                fill="rgba(80,80,80,0.3)" opacity={smokeOpacity}
                 className="volcano-smoke" style={{ '--dx': `${(i-0.5)*20}px` } as CSSProperties} />
             ))}
           </svg>
