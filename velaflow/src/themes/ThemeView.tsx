@@ -135,15 +135,38 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'origami': {
+      const foldProgress = smoothProgress / 100;
+      const polyColors = [modeData.ringColor, modeData.particleColor, modeData.ringColor, modeData.particleColor];
+      const polyOpacity = [0.75, 0.75, 0.55, 0.55];
       return (
         <div className="flex items-center justify-center h-full">
-          <svg viewBox="0 0 100 100" width="200" height="200" style={{ filter: `drop-shadow(0 0 20px ${modeData.shadow})` }}>
+          <svg viewBox="0 0 100 100" width="200" height="200" style={{ overflow: 'visible' }}>
+            <defs>
+              <filter id="origami-glow">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+            </defs>
+            {/* Blurred glow layer — mirrors iOS shadow canvas */}
+            <g style={{ filter: 'blur(8px)', opacity: 0.35 }}>
+              {(['poly1','poly2','poly3','poly4'] as const).map((id, i) => (
+                <polygon key={id} points={getOrigamiPoints(id)} fill={polyColors[i]} />
+              ))}
+            </g>
+            {/* Main panels */}
             {(['poly1','poly2','poly3','poly4'] as const).map((id, i) => (
               <polygon key={id} points={getOrigamiPoints(id)}
-                fill={i % 2 === 0 ? modeData.glow1 : modeData.glow2}
-                stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.9" />
+                fill={polyColors[i]}
+                stroke={modeData.flameCore} strokeWidth="0.6"
+                opacity={polyOpacity[i]} />
             ))}
-            <polygon points={getOrigamiPoints('poly2')} fill="none" stroke={modeData.flameCore} strokeWidth="0.3" opacity="0.3" />
+            {/* Fold crease highlight */}
+            <polygon points={getOrigamiPoints('poly1')} fill="none"
+              stroke="rgba(255,255,255,0.18)" strokeWidth="0.4" />
+            {/* Center focal dot */}
+            <circle cx="50" cy="50" r={2 + foldProgress * 2}
+              fill={modeData.flameCore}
+              style={{ filter: `drop-shadow(0 0 ${4 + foldProgress * 8}px ${modeData.shadow})` }} />
           </svg>
         </div>
       );
@@ -194,12 +217,22 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'vinyl': {
+      const vp = smoothProgress / 100;
+      const recordSpeed = Math.max(0.5, 3 - vp * 2.5);
+      const needleAngle = Math.PI * 0.68 + vp * Math.PI * 0.22;
+      const armLen = 101;
+      const pivotX = 170, pivotY = 20;
+      const tipX = pivotX + Math.cos(needleAngle) * armLen;
+      const tipY = pivotY + Math.sin(needleAngle) * armLen;
+      const noteCount = Math.max(3, Math.ceil(3 + vp * 4));
+      const noteDur = Math.max(0.8, 3 - vp * 2.2);
       return (
         <div className="flex items-center justify-center h-full" style={cssVars}>
           <div style={{ position: 'relative', width: 200, height: 200 }}>
+            {/* Record — spins faster as progress increases */}
             <svg viewBox="0 0 200 200" width="200" height="200"
               className={isActive ? 'vinyl-record' : 'vinyl-record vinyl-paused'}
-              style={{ '--speed': '3s' } as CSSProperties}>
+              style={{ '--speed': `${recordSpeed}s` } as CSSProperties}>
               <circle cx="100" cy="100" r="95" fill="#111" stroke={modeData.ringColor} strokeWidth="1" />
               {[85,70,55,40].map((r,i) => (
                 <circle key={i} cx="100" cy="100" r={r} fill="none" stroke={modeData.ringColor} strokeWidth="0.5" opacity={0.3-i*0.05} />
@@ -208,13 +241,23 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
               <circle cx="100" cy="100" r="6" fill={modeData.flameCore} />
               <circle cx="100" cy="100" r="2" fill="#000" />
             </svg>
+            {/* Tonearm — sweeps inward as progress increases */}
             <svg style={{ position: 'absolute', top: 0, left: 0 }} viewBox="0 0 200 200" width="200" height="200">
-              <line x1="170" y1="20" x2="115" y2="105" stroke={modeData.ringColor} strokeWidth="3" strokeLinecap="round" style={{ filter: `drop-shadow(0 0 8px ${modeData.shadow})` }} />
-              <circle cx="170" cy="20" r="8" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1.5" />
-              <circle cx="115" cy="105" r="4" fill={modeData.flameCore} />
+              <line x1={pivotX} y1={pivotY} x2={tipX} y2={tipY}
+                stroke={modeData.ringColor} strokeWidth="3" strokeLinecap="round"
+                style={{ filter: `drop-shadow(0 0 8px ${modeData.shadow})`, transition: 'x2 1s ease, y2 1s ease' }} />
+              <circle cx={pivotX} cy={pivotY} r="8" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="1.5" />
+              <circle cx={tipX} cy={tipY} r="4" fill={modeData.flameCore}
+                style={{ filter: `drop-shadow(0 0 6px ${modeData.flameCore})`, transition: 'cx 1s ease, cy 1s ease' }} />
             </svg>
-            {isActive && ['n-1','n-2','n-3'].map(cls => (
-              <div key={cls} className={`music-note ${cls}`} style={{ position: 'absolute', bottom: 20 }}>♪</div>
+            {/* Notes — more frequent and faster at higher progress */}
+            {isActive && Array.from({length: noteCount}, (_, i) => (
+              <div key={i} className="music-note" style={{
+                left: `${15 + (i / noteCount) * 70}%`,
+                fontSize: i % 2 === 0 ? '16px' : '20px',
+                animationDuration: `${noteDur}s`,
+                animationDelay: `${(i / noteCount) * noteDur * 0.9}s`,
+              }}>♪</div>
             ))}
           </div>
         </div>
@@ -429,27 +472,58 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'jellyfish': {
+      const jp = smoothProgress / 100;
+      const glowR = 20 + jp * 35;
+      const bodyPulseX = 1 + Math.sin(fractalTime * 2.2) * 0.035;
+      const bodyPulseY = 1 / bodyPulseX;
       return (
         <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
           <svg viewBox="0 0 200 240" width="180" height="220" style={{ overflow: 'visible' }}>
             <defs>
               <radialGradient id="jelly-grad" cx="50%" cy="30%">
-                <stop offset="0%" stopColor={modeData.flameCore} stopOpacity="0.6" />
-                <stop offset="100%" stopColor={modeData.glow2} stopOpacity="0.3" />
+                <stop offset="0%" stopColor={modeData.flameCore} stopOpacity={String(0.45 + jp * 0.35)} />
+                <stop offset="100%" stopColor={modeData.glow2} stopOpacity={String(0.2 + jp * 0.2)} />
               </radialGradient>
             </defs>
-            <g className="jelly-body">
-              <path d="M 100 40 C 60 40, 30 70, 30 100 C 30 120, 100 130, 100 130 C 100 130, 170 120, 170 100 C 170 70, 140 40, 100 40 Z"
-                fill="url(#jelly-grad)" stroke={modeData.ringColor} strokeWidth="1.5" style={{ filter: `drop-shadow(0 0 20px ${modeData.shadow})` }} />
-              <path d="M 100 55 C 75 55, 55 75, 55 95 C 55 108, 100 115, 100 115 C 100 115, 145 108, 145 95 C 145 75, 125 55, 100 55 Z"
-                fill="none" stroke={modeData.ringColor} strokeWidth="0.8" opacity="0.5" />
-              {[-30,-15,0,15,30].map((x,i) => (
-                <g key={i} className="tentacle" style={{ '--dur': `${2+i*0.4}s`, '--del': `${i*0.3}s` } as CSSProperties}>
-                  <path d={`M ${100+x} 128 C ${100+x+5} 155, ${100+x-5} 175, ${100+x} 200`}
-                    fill="none" stroke={modeData.particleColor} strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-                </g>
-              ))}
+            {/* Ambient bioluminescent glow — expands with progress */}
+            <ellipse cx="100" cy="85" rx={55 + jp * 22} ry={42 + jp * 14}
+              fill={modeData.glow1} opacity={jp * 0.3}
+              style={{ filter: 'blur(14px)' }} />
+            {/* Bell with breathing transform */}
+            <g style={{ transform: `scaleX(${bodyPulseX}) scaleY(${bodyPulseY})`, transformOrigin: '100px 85px' }}>
+              <g className="jelly-body">
+                <path d="M 100 40 C 60 40, 30 70, 30 100 C 30 120, 100 130, 100 130 C 100 130, 170 120, 170 100 C 170 70, 140 40, 100 40 Z"
+                  fill="url(#jelly-grad)" stroke={modeData.ringColor} strokeWidth="1.5"
+                  style={{ filter: `drop-shadow(0 0 ${glowR}px ${modeData.shadow})` }} />
+                {/* Inner membrane — brightens with progress */}
+                <path d="M 100 55 C 75 55, 55 75, 55 95 C 55 108, 100 115, 100 115 C 100 115, 145 108, 145 95 C 145 75, 125 55, 100 55 Z"
+                  fill="none" stroke={modeData.ringColor} strokeWidth="0.8" opacity={0.3 + jp * 0.55} />
+                {/* Radial bioluminescent lines */}
+                {Array.from({length: 8}, (_, i) => {
+                  const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+                  return (
+                    <line key={i}
+                      x1={100 + Math.cos(a) * 22} y1={85 + Math.sin(a) * 20}
+                      x2={100 + Math.cos(a) * (36 + jp * 12)} y2={85 + Math.sin(a) * (32 + jp * 10)}
+                      stroke={modeData.particleColor} strokeWidth="0.7"
+                      opacity={jp * 0.65} strokeLinecap="round" />
+                  );
+                })}
+                {/* Center nucleus glow */}
+                <circle cx="100" cy="85" r={4 + jp * 5}
+                  fill={modeData.flameCore} opacity={0.35 + jp * 0.5}
+                  style={{ filter: `drop-shadow(0 0 ${6 + jp * 14}px ${modeData.flameCore})` }} />
+              </g>
             </g>
+            {/* Tentacles — grow thicker and brighter with progress */}
+            {[-30,-15,0,15,30].map((x,i) => (
+              <g key={i} className="tentacle" style={{ '--dur': `${2+i*0.4}s`, '--del': `${i*0.3}s` } as CSSProperties}>
+                <path d={`M ${100+x} 128 C ${100+x+5} 155, ${100+x-5} 175, ${100+x} 200`}
+                  fill="none" stroke={modeData.particleColor}
+                  strokeWidth={1.5 + jp * 1.8} strokeLinecap="round"
+                  opacity={0.45 + jp * 0.45} />
+              </g>
+            ))}
           </svg>
         </div>
       );
@@ -509,20 +583,62 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'prism': {
+      const lp = smoothProgress / 100;
+      // Incoming white ray draws in [0→25%]
+      const incomingProg = Math.min(1, lp * 4);
+      // Outgoing spectrum fans out in [25%→100%]
+      const outProg = Math.max(0, (lp - 0.25) / 0.75);
+      const prismHitX = 88, prismHitY = 105;
+      const inFromX = 0, inFromY = 78;
+      const inToX = prismHitX, inToY = prismHitY;
+      const outRays = [
+        { x: 198, y: 48,  color: modeData.ringColor },
+        { x: 202, y: 105, color: modeData.particleColor },
+        { x: 194, y: 162, color: modeData.flameCore },
+      ];
+      // Spark: tip of incoming ray while drawing, then prism hit point after
+      const sparkX = inFromX + (inToX - inFromX) * incomingProg;
+      const sparkY = inFromY + (inToY - inFromY) * incomingProg;
+      const sparkR = 3 + Math.sin(fractalTime * 7) * 1.5;
       return (
         <div className="flex items-center justify-center h-full">
-          <svg viewBox="0 0 200 200" width="200" height="200">
-            <polygon points="100,30 150,130 50,130" fill={modeData.glow1} stroke={modeData.ringColor} strokeWidth="2"
-              style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})` }} />
-            <line x1="30" y1="80" x2="75" y2="80" stroke="white" strokeWidth="3" strokeLinecap="round"
-              style={{ filter: 'drop-shadow(0 0 8px white)' }} />
-            {[modeData.ringColor, modeData.particleColor, modeData.flameCore].map((c,i) => (
-              <line key={i} x1="125" y1="80" x2={160+i*10} y2={60+i*25}
-                stroke={c} strokeWidth="2.5" strokeLinecap="round"
-                style={{ filter: `drop-shadow(0 0 8px ${c})`, opacity: smoothProgress < 5 ? 1 : 0.7 }} />
-            ))}
-            <circle cx="100" cy="80" r="5" fill={modeData.flameCore} className="prism-spark"
-              style={{ filter: `drop-shadow(0 0 12px ${modeData.flameCore})` }} />
+          <svg viewBox="0 0 200 200" width="200" height="200" style={{ overflow: 'visible' }}>
+            {/* Prism */}
+            <polygon points="100,25 175,165 25,165"
+              fill={modeData.glow1} fillOpacity="0.12"
+              stroke={modeData.ringColor} strokeWidth="1.5"
+              style={{ filter: `drop-shadow(0 0 14px ${modeData.shadow})` }} />
+            {/* Glass highlight */}
+            <line x1="62" y1="95" x2="100" y2="25" stroke="white" strokeWidth="0.8" opacity="0.18" strokeLinecap="round" />
+            {/* Incoming white ray — draws progressively */}
+            {incomingProg > 0 && (
+              <g>
+                <line x1={inFromX} y1={inFromY} x2={sparkX} y2={sparkY}
+                  stroke="white" strokeWidth="5" strokeLinecap="round" opacity="0.15" />
+                <line x1={inFromX} y1={inFromY} x2={sparkX} y2={sparkY}
+                  stroke="white" strokeWidth="1.8" strokeLinecap="round" opacity="0.85" />
+              </g>
+            )}
+            {/* Refracted colored rays — fan out after ray hits prism */}
+            {outProg > 0 && outRays.map((r, i) => {
+              const rx = prismHitX + (r.x - prismHitX) * outProg;
+              const ry = prismHitY + (r.y - prismHitY) * outProg;
+              return (
+                <g key={i}>
+                  <line x1={prismHitX} y1={prismHitY} x2={rx} y2={ry}
+                    stroke={r.color} strokeWidth="5" strokeLinecap="round" opacity="0.2" />
+                  <line x1={prismHitX} y1={prismHitY} x2={rx} y2={ry}
+                    stroke={r.color} strokeWidth="2" strokeLinecap="round" opacity="0.9"
+                    style={{ filter: `drop-shadow(0 0 6px ${r.color})` }} />
+                </g>
+              );
+            })}
+            {/* Spark at ray front */}
+            {lp > 0.01 && (
+              <circle cx={incomingProg < 1 ? sparkX : prismHitX} cy={incomingProg < 1 ? sparkY : prismHitY}
+                r={sparkR} fill={modeData.flameCore}
+                style={{ filter: `drop-shadow(0 0 ${sparkR * 3}px ${modeData.flameCore})` }} />
+            )}
           </svg>
         </div>
       );
