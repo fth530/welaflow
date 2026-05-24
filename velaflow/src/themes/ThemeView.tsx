@@ -199,6 +199,9 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'lava': {
+      const lp = smoothProgress / 100;
+      const speedF = Math.max(0.28, 1 - lp * 0.72);
+      const baseDurs = [14, 18, 22, 12];
       return (
         <div className="flex flex-col items-center justify-center h-full gap-0" style={cssVars}>
           <div style={{ width: 60, height: 14, background: 'linear-gradient(to right, #27272a, #52525b, #27272a)', borderRadius: '6px 6px 0 0', border: '1px solid #18181b' }} />
@@ -206,9 +209,20 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
             <div className="lava-blobs-container">
               <div className="lava-blob-base" style={{ left: 12, right: 12 }} />
               {[1,2,3,4].map(i => (
-                <div key={i} className={`lava-blob blob-${i} ${isCmp ? 'active-glow' : ''}`} />
+                <div key={i} className={`lava-blob blob-${i} ${isCmp ? 'active-glow' : ''}`}
+                  style={{ animationDuration: `${baseDurs[i-1] * speedF}s` }} />
               ))}
             </div>
+            {/* Heat shimmer at bottom — intensifies with progress */}
+            <div style={{
+              position: 'absolute', bottom: 0, left: 0, right: 0,
+              height: `${20 + lp * 40}px`,
+              background: `var(--flame-core)`,
+              opacity: 0.05 + lp * 0.12,
+              filter: 'blur(8px)',
+              borderRadius: '0 0 30% 30%',
+              pointerEvents: 'none'
+            }} />
             {isCmp && <div className="lava-overdrive-glow" />}
           </div>
           <div style={{ width: 100, height: 28, background: 'linear-gradient(to right, #18181b, #3f3f46, #18181b)', borderRadius: '0 0 15px 15px', border: '1px solid #09090b' }} />
@@ -289,26 +303,39 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'blackhole': {
+      const bhp = smoothProgress / 100;
+      const horizonR = 18 + bhp * 12;
+      const activeParticles = Math.floor(6 + bhp * 39);
+      const diskGlow = 10 + bhp * 20;
       return (
         <div className="flex items-center justify-center h-full" style={{ position: 'relative' }}>
           <svg viewBox="0 0 200 200" width="200" height="200" style={{ overflow: 'visible' }}>
             <defs>
               <radialGradient id="bh-grad">
                 <stop offset="0%" stopColor="#000" stopOpacity="1" />
-                <stop offset="40%" stopColor={modeData.glow2} stopOpacity="0.8" />
+                <stop offset="40%" stopColor={modeData.glow2} stopOpacity={String(0.5 + bhp * 0.4)} />
                 <stop offset="100%" stopColor="transparent" stopOpacity="0" />
               </radialGradient>
             </defs>
+            {/* Accretion disk rings — glow grows with progress */}
             {[90,75,60,45].map((r,i) => (
               <ellipse key={i} cx="100" cy="100" rx={r} ry={r*0.3} fill="none"
                 stroke={i===0 ? modeData.ringColor : modeData.particleColor}
-                strokeWidth={3-i*0.5} opacity={0.8-i*0.15}
-                style={{ filter: `drop-shadow(0 0 ${10-i*2}px ${modeData.shadow})` }}
+                strokeWidth={3-i*0.5 + bhp * 0.8} opacity={0.6 + bhp * 0.35 - i*0.1}
+                style={{ filter: `drop-shadow(0 0 ${diskGlow - i*3}px ${modeData.shadow})` }}
                 className="blackhole-swirl" />
             ))}
+            {/* Gravitational lens glow halo */}
+            <circle cx="100" cy="100" r={horizonR + 16}
+              fill="none" stroke={modeData.ringColor}
+              strokeWidth={bhp * 3} opacity={bhp * 0.4}
+              style={{ filter: `drop-shadow(0 0 ${bhp * 18}px ${modeData.ringColor})` }} />
             <circle cx="100" cy="100" r="35" fill="url(#bh-grad)" />
-            <circle cx="100" cy="100" r="20" fill="#000" style={{ filter: `drop-shadow(0 0 15px ${modeData.shadow})` }} />
-            {blackHoleParticles.slice(0,20).map(p => (
+            {/* Event horizon — grows with progress */}
+            <circle cx="100" cy="100" r={horizonR} fill="#000"
+              style={{ filter: `drop-shadow(0 0 ${15 + bhp * 20}px ${modeData.shadow})` }} />
+            {/* Particles — more sucked in as progress increases */}
+            {blackHoleParticles.slice(0, activeParticles).map(p => (
               <circle key={p.id} cx="100" cy="100" r={parseFloat(p.size)} fill={modeData.particleColor}
                 style={{ animation: `spiral-in ${p.duration}s ${p.delay}s infinite ease-in`, '--startX': p.tx, '--startY': p.ty } as CSSProperties} />
             ))}
@@ -318,13 +345,28 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'gears': {
+      const gp = smoothProgress / 100;
+      const sf = Math.max(0.28, 1 - gp * 0.72);
+      const arcR = 55;
+      const arcCirc = 2 * Math.PI * arcR;
+      const arcDash = arcCirc * gp;
       return (
         <div className="flex items-center justify-center h-full">
           <svg viewBox="0 0 200 200" width="200" height="200">
-            {renderGear(70, 90, 45, 16, modeData.ringColor, false, 4, 0, 'g1', isActive)}
-            {renderGear(145, 65, 28, 12, modeData.particleColor, true, 2.5, 15, 'g2', isActive)}
-            {renderGear(148, 135, 22, 10, modeData.flameCore, false, 2, 5, 'g3', isActive)}
-            {renderGear(30, 150, 18, 8, modeData.particleColor, true, 1.5, 0, 'g4', isActive)}
+            {/* Progress arc around main gear */}
+            <circle cx="70" cy="90" r={arcR} fill="none"
+              stroke={modeData.ringColor} strokeWidth="2" opacity="0.12" />
+            {gp > 0 && (
+              <circle cx="70" cy="90" r={arcR} fill="none"
+                stroke={modeData.flameCore} strokeWidth="2.5" strokeLinecap="round"
+                strokeDasharray={`${arcDash} ${arcCirc}`}
+                strokeDashoffset={arcCirc * 0.25}
+                style={{ filter: `drop-shadow(0 0 6px ${modeData.flameCore})` }} />
+            )}
+            {renderGear(70,  90, 45, 16, modeData.ringColor,    false, 4   * sf, 0,  'g1', isActive)}
+            {renderGear(145, 65, 28, 12, modeData.particleColor, true,  2.5 * sf, 15, 'g2', isActive)}
+            {renderGear(148,135, 22, 10, modeData.flameCore,     false, 2   * sf, 5,  'g3', isActive)}
+            {renderGear(30, 150, 18,  8, modeData.particleColor, true,  1.5 * sf, 0,  'g4', isActive)}
           </svg>
         </div>
       );
@@ -555,28 +597,71 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'cyberpunk': {
+      const cp = smoothProgress / 100;
+      const neonGlow = 8 + cp * 22;
+      const rainDur = Math.max(0.18, 0.7 - cp * 0.52);
+      const bldgs = [
+        {x:10,w:30,h:120}, {x:45,w:20,h:80}, {x:70,w:35,h:150},
+        {x:110,w:25,h:100}, {x:140,w:30,h:130}, {x:175,w:20,h:90}
+      ];
       return (
         <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
           <svg viewBox="0 0 200 200" width="200" height="200" style={{ overflow: 'visible' }}>
-            {[
-              {x:10,w:30,h:120}, {x:45,w:20,h:80}, {x:70,w:35,h:150}, {x:110,w:25,h:100}, {x:140,w:30,h:130}, {x:175,w:20,h:90}
-            ].map((b,i) => (
-              <g key={i}>
-                <rect x={b.x} y={200-b.h} width={b.w} height={b.h} fill="#0a0a12" stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.8" />
-                {Array.from({length: Math.floor(b.h/12)}).map((_,j) => (
-                  j % 3 !== 0 && <rect key={j} x={b.x+4} y={200-b.h+j*12+3} width={4} height={4} fill={Math.random()>0.5 ? modeData.ringColor : modeData.particleColor} opacity="0.7" />
-                ))}
-                {i % 2 === 0 && <line x1={b.x+b.w/2} y1={200-b.h} x2={b.x+b.w/2} y2={200-b.h-15} stroke={modeData.ringColor} strokeWidth="1" className="cyber-neon" />}
-              </g>
+            {/* Buildings — light up left→right as progress increases */}
+            {bldgs.map((b, i) => {
+              const threshold = i / bldgs.length;
+              const litI = Math.max(0, Math.min(1, (cp - threshold) * bldgs.length));
+              const isLit = litI > 0;
+              return (
+                <g key={i}>
+                  <rect x={b.x} y={200-b.h} width={b.w} height={b.h}
+                    fill="#0a0a12" stroke={modeData.ringColor}
+                    strokeWidth={0.5 + litI * 0.6} opacity={0.8 + litI * 0.15} />
+                  {Array.from({length: Math.floor(b.h/12)}).map((_, j) => {
+                    if (j % 3 === 0) return null;
+                    const windowLit = isLit && ((i * 3 + j) % 4 !== 0);
+                    return (
+                      <rect key={j} x={b.x+4} y={200-b.h+j*12+3} width={4} height={4}
+                        fill={(i+j) % 2 === 0 ? modeData.ringColor : modeData.particleColor}
+                        opacity={windowLit ? 0.35 + litI * 0.55 : 0.07} />
+                    );
+                  })}
+                  {i % 2 === 0 && (
+                    <line x1={b.x+b.w/2} y1={200-b.h} x2={b.x+b.w/2} y2={200-b.h-15}
+                      stroke={modeData.ringColor} strokeWidth="1"
+                      opacity={0.15 + litI * 0.75}
+                      style={isLit ? { filter: `drop-shadow(0 0 ${3 + litI * 7}px ${modeData.ringColor})` } : {}} />
+                  )}
+                </g>
+              );
+            })}
+            {/* Neon sign — glow intensifies with progress */}
+            <rect x="72" y="50" width="56" height="20" rx="3"
+              fill="none" stroke={modeData.ringColor} strokeWidth="1.5"
+              className="cyber-neon"
+              style={{ filter: `drop-shadow(0 0 ${neonGlow}px ${modeData.shadow})` }} />
+            <text x="100" y="64" textAnchor="middle" fontSize="8"
+              fill={modeData.flameCore} fontFamily="monospace"
+              style={{ filter: `drop-shadow(0 0 ${neonGlow * 0.55}px ${modeData.flameCore})` }}>VELAFLOW</text>
+            {/* Progress bar on sign bottom edge */}
+            {cp > 0 && (
+              <line x1="73" y1="70" x2={73 + cp * 54} y2="70"
+                stroke={modeData.flameCore} strokeWidth="1.5" strokeLinecap="round"
+                style={{ filter: `drop-shadow(0 0 5px ${modeData.flameCore})` }} />
+            )}
+            {/* Rain — accelerates with progress */}
+            {isActive && Array.from({length: 18}).map((_, i) => (
+              <line key={i}
+                x1={8+i*11} y1={-5+(i*7)%30} x2={6+i*11} y2={15+(i*7)%30}
+                stroke={modeData.ringColor} strokeWidth="0.5"
+                opacity={0.2 + cp * 0.35}
+                className="cyber-rain"
+                style={{ animationDuration: `${Math.max(0.18, rainDur + i*0.04)}s`, animationDelay: `${i*0.08}s` }} />
             ))}
-            <rect x="75" y="55" width="50" height="15" rx="3" fill="none" stroke={modeData.ringColor} strokeWidth="1.5" className="cyber-neon" style={{ filter: `drop-shadow(0 0 8px ${modeData.shadow})` }} />
-            <text x="100" y="66" textAnchor="middle" fontSize="8" fill={modeData.flameCore} fontFamily="monospace">VELAFLOW</text>
-            {isActive && Array.from({length:15}).map((_,i) => (
-              <line key={i} x1={10+i*13} y1={-5+(i*7)%30} x2={8+i*13} y2={15+(i*7)%30}
-                stroke={modeData.ringColor} strokeWidth="0.5" opacity="0.4"
-                className="cyber-rain" style={{ animationDuration: `${0.6+i*0.05}s`, animationDelay: `${i*0.1}s` }} />
-            ))}
-            <rect x="0" y="195" width="200" height="5" fill={modeData.glow1} />
+            {/* Ground glow */}
+            <rect x="0" y="195" width="200" height="5"
+              fill={modeData.glow1}
+              style={{ filter: `drop-shadow(0 0 ${4 + cp * 10}px ${modeData.glow1})` }} />
           </svg>
         </div>
       );
@@ -710,6 +795,9 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'aurora': {
+      const ap = smoothProgress / 100;
+      const allStars = [{x:18,y:14},{x:58,y:8},{x:128,y:19},{x:168,y:11},{x:88,y:5},{x:153,y:28},{x:42,y:24},{x:105,y:16},{x:75,y:10},{x:35,y:6},{x:142,y:4},{x:190,y:22}];
+      const visibleStars = Math.max(5, Math.floor(5 + ap * (allStars.length - 5)));
       return (
         <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
           <svg viewBox="0 0 200 200" width="200" height="200" style={{ overflow: 'visible' }}>
@@ -717,28 +805,40 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
               {[0,1,2,3,4].map(i => (
                 <linearGradient key={i} id={`aurora-grad-${i}`} x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="transparent" />
-                  <stop offset="30%" stopColor={i % 2 === 0 ? modeData.flameCore : modeData.ringColor} stopOpacity={String(0.6 - i * 0.08)} />
-                  <stop offset="65%" stopColor={i % 2 === 0 ? modeData.ringColor : modeData.particleColor} stopOpacity={String(0.5 - i * 0.06)} />
+                  <stop offset="30%" stopColor={i % 2 === 0 ? modeData.flameCore : modeData.ringColor}
+                    stopOpacity={String(Math.min(0.9, (0.3 + ap * 0.35) - i * 0.05))} />
+                  <stop offset="65%" stopColor={i % 2 === 0 ? modeData.ringColor : modeData.particleColor}
+                    stopOpacity={String(Math.min(0.8, (0.25 + ap * 0.3) - i * 0.04))} />
                   <stop offset="100%" stopColor="transparent" />
                 </linearGradient>
               ))}
               <filter id="aurora-blur"><feGaussianBlur stdDeviation="7" /></filter>
             </defs>
-            {/* Stars */}
-            {[{x:18,y:14},{x:58,y:8},{x:128,y:19},{x:168,y:11},{x:88,y:5},{x:153,y:28},{x:42,y:24},{x:105,y:16},{x:75,y:10}].map((s,i) => (
+            {/* Stars — more appear as progress increases */}
+            {allStars.slice(0, visibleStars).map((s,i) => (
               <circle key={i} cx={s.x} cy={s.y} r={0.7 + (i % 3) * 0.5} fill="white"
                 className="aurora-star" style={{ '--del': `${i * 0.45}s` } as CSSProperties} />
             ))}
-            {/* Aurora bands */}
+            {/* Shooting star after 50% */}
+            {ap > 0.5 && (
+              <line
+                x1={20 + ((fractalTime * 40) % 160)} y1={10 + ((fractalTime * 18) % 30)}
+                x2={20 + ((fractalTime * 40) % 160) + 30} y2={10 + ((fractalTime * 18) % 30) + 8}
+                stroke="white" strokeWidth="1" strokeLinecap="round"
+                opacity={(ap - 0.5) * 0.7}
+                style={{ filter: 'drop-shadow(0 0 4px white)' }} />
+            )}
+            {/* Aurora bands — taller and brighter with progress */}
             {[0,1,2,3,4].map(i => (
-              <ellipse key={i} cx="100" cy={55 + i * 24} rx={88 - i * 5} ry={13 + i * 3}
+              <ellipse key={i} cx="100" cy={55 + i * 24} rx={88 - i * 5}
+                ry={10 + i * 2 + ap * 7}
                 fill={`url(#aurora-grad-${i})`} filter="url(#aurora-blur)"
                 className="aurora-band"
                 style={{ '--del': `${i * 0.55}s`, '--amp': `${-(8 + i * 4)}px` } as CSSProperties} />
             ))}
-            {/* Horizon glow */}
-            <ellipse cx="100" cy="185" rx="90" ry="18"
-              fill={modeData.glow2} opacity="0.25" style={{ filter: 'blur(10px)' }} />
+            {/* Horizon glow — brightens with progress */}
+            <ellipse cx="100" cy="185" rx={80 + ap * 20} ry={16 + ap * 8}
+              fill={modeData.glow2} opacity={0.15 + ap * 0.2} style={{ filter: 'blur(10px)' }} />
           </svg>
         </div>
       );
