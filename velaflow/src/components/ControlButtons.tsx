@@ -1,5 +1,4 @@
-
-import { Play, Pause, RotateCcw, Sun } from 'lucide-react';
+import { Play, Pause, RotateCcw, CheckSquare } from 'lucide-react';
 import type { ModeData } from '../types';
 
 interface ControlButtonsProps {
@@ -7,11 +6,12 @@ interface ControlButtonsProps {
   modeData: ModeData;
   onToggle: () => void;
   onReset: () => void;
+  onTasksOpen: () => void;
 }
 
-export function ControlButtons({ isActive, modeData, onToggle, onReset }: ControlButtonsProps) {
+export function ControlButtons({ isActive, modeData, onToggle, onReset, onTasksOpen }: ControlButtonsProps) {
   return (
-    <div className="flex items-center justify-center gap-6 pb-14 relative z-20">
+    <div className="flex items-center justify-center gap-6 pb-12 relative z-20">
       <button
         onClick={onReset}
         aria-label="Sıfırla"
@@ -19,6 +19,7 @@ export function ControlButtons({ isActive, modeData, onToggle, onReset }: Contro
       >
         <RotateCcw size={22} strokeWidth={1.5} />
       </button>
+
       <button
         onClick={onToggle}
         aria-label={isActive ? 'Duraklat' : 'Başlat'}
@@ -33,9 +34,14 @@ export function ControlButtons({ isActive, modeData, onToggle, onReset }: Contro
           ? <Pause size={36} strokeWidth={2} className="text-white" style={{ filter: `drop-shadow(0 0 12px ${modeData.shadow})` }} />
           : <Play  size={36} strokeWidth={2} className="text-white ml-1" style={{ filter: `drop-shadow(0 0 12px ${modeData.shadow})` }} />}
       </button>
-      <div className="p-4 rounded-full bg-white/[0.04] border border-white/[0.08] text-white/40 backdrop-blur-3xl shadow-[0_8px_20px_rgba(0,0,0,0.4)]" aria-hidden="true">
-        <Sun size={22} strokeWidth={1.5} />
-      </div>
+
+      <button
+        onClick={onTasksOpen}
+        aria-label="Görevler"
+        className="p-4 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-white/60 hover:text-white transition-all backdrop-blur-3xl shadow-[0_8px_20px_rgba(0,0,0,0.4)]"
+      >
+        <CheckSquare size={22} strokeWidth={1.5} />
+      </button>
     </div>
   );
 }

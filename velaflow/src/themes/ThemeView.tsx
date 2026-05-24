@@ -4,9 +4,6 @@ import { treeBranches, treeLeaves, mazeWalls, mazePath, cityLayout } from '../co
 
 interface ThemeViewProps extends ThemeProps {
   currentTheme: string;
-  growth: number;
-  getScale: (start: number, end: number) => number;
-  getDrawProgress: (start: number, end: number) => number;
   getOrigamiPoints: (polyId: string) => string;
 }
 
@@ -51,7 +48,7 @@ const renderGear = (x: number, y: number, radius: number, teeth: number, color: 
   );
 };
 
-export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime, isActive, timeLeft, isCmp, formatTime, growth, getScale, getDrawProgress, getOrigamiPoints }: ThemeViewProps): ReactElement | null {
+export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime, isActive, timeLeft, isCmp, formatTime, getOrigamiPoints }: ThemeViewProps): ReactElement | null {
   const blackHoleParticles = useMemo(() => Array.from({ length: 45 }).map((_, i) => {
     const angle = Math.random() * Math.PI * 2;
     const distance = 80 + Math.random() * 120;
@@ -59,13 +56,17 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
   }), []);
 
   const rubikCubies = useMemo(() => {
-    const cubies: Array<{id:string;x:number;y:number;z:number;solveTime:number;scrambledTop:string;scrambledRight:string;scrambledLeft:string;solvedTop:string;solvedRight:string;solvedLeft:string}> = [];
+    const cubies: Array<{id:string;x:number;y:number;z:number;solveTime:number;scrambledFaces:string[]}> = [];
     const baseColors = ['#f4f4f5','#f97316','#0ea5e9','#ef4444','#22c55e','#eab308'];
     let cIdx = 0;
     for (let z = 0; z < 3; z++) for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) {
-      if (x !== 2 && y !== 2 && z !== 2) continue;
+      if (x === 1 && y === 1 && z === 1) continue; // hidden center cubie
       cIdx++;
-      cubies.push({ id: `c_${x}_${y}_${z}`, x, y, z, solveTime: 10 + ((x*17+y*23+z*31) % 80), scrambledTop: baseColors[(cIdx*3)%6], scrambledRight: baseColors[(cIdx*5+1)%6], scrambledLeft: baseColors[(cIdx*7+2)%6], solvedTop: '#f4f4f5', solvedRight: '#0ea5e9', solvedLeft: '#f97316' });
+      cubies.push({
+        id: `c_${x}_${y}_${z}`, x, y, z,
+        solveTime: 5 + ((x * 17 + y * 23 + z * 31) % 90),
+        scrambledFaces: Array.from({ length: 6 }, (_, fi) => baseColors[(cIdx * 7 + fi * 5 + 3) % 6]),
+      });
     }
     return cubies;
   }, []);
@@ -102,8 +103,8 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
 
     case 'hourglass': {
       const fill = smoothProgress / 100;
-      const topSand = fill;
-      const botSand = 1 - fill;
+      const topSand = 1 - fill;  // top drains as time passes
+      const botSand = fill;      // bottom fills as sand falls
       return (
         <div className="flex items-center justify-center h-full">
           <svg viewBox="0 0 100 180" width="140" height="240">
@@ -173,19 +174,22 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'tree': {
+      const sp = smoothProgress;
       return (
         <div className="flex items-center justify-center h-full">
           <svg viewBox="0 0 200 300" width="160" height="240" style={{ overflow: 'visible' }}>
             {treeBranches.map(b => {
-              const prog = getDrawProgress(b.s, b.e);
+              const t = Math.max(0, Math.min(1, (sp - b.s) / (b.e - b.s)));
+              const dashoffset = (1 - t) * 1000;
               return (
                 <path key={b.id} d={b.d} fill="none" stroke={modeData.ringColor} strokeWidth={b.w}
-                  strokeLinecap="round" strokeDasharray="1000" strokeDashoffset={prog * 10}
+                  strokeLinecap="round" strokeDasharray="1000" strokeDashoffset={dashoffset}
                   style={{ filter: `drop-shadow(0 0 6px ${modeData.shadow})`, transition: 'stroke-dashoffset 0.5s ease' }} />
               );
             })}
             {treeLeaves.map((leaf, i) => {
-              const sc = getScale(leaf.s, leaf.e) * leaf.sc;
+              const t = Math.max(0, Math.min(1, (sp - leaf.s) / (leaf.e - leaf.s)));
+              const sc = t * (2 - t) * leaf.sc;
               return (
                 <ellipse key={i} cx={leaf.x} cy={leaf.y} rx={10 * sc} ry={14 * sc}
                   fill={modeData.particleColor} opacity={sc * 0.8}
@@ -286,7 +290,7 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     case 'bomb': {
       const fuseLen = 80;
       const fuseDash = fuseLen - (fuseLen * (1 - smoothProgress / 100));
-      const danger = smoothProgress < 20;
+      const danger = smoothProgress > 80;
       return (
         <div className="flex items-center justify-center h-full" style={cssVars}>
           <div style={{ position: 'relative', width: 200, height: 220 }}>
@@ -479,7 +483,7 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
         <div className="flex items-center justify-center h-full">
           <svg viewBox="-120 -120 240 240" width="220" height="220">
             {cityLayout.map(b => {
-              const h = b.h * Math.max(0, Math.min(1, (growth - b.start) / (b.end - b.start)));
+              const h = b.h * Math.max(0, Math.min(1, (smoothProgress - b.start) / (b.end - b.start)));
               if (h < 0.5) return null;
               const colors = b.id === 'main' ? { top: modeData.glow1, left: modeData.glow2, right: 'rgba(0,0,0,0.3)' } : isoSolid;
               return renderIsoBlock(b.x, b.y, 0, b.w, b.d, h, colors, modeData.ringColor, 0.5, b.id);
@@ -491,10 +495,10 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'icecube': {
-      const melt = 1 - smoothProgress / 100;
-      const iceH = 160 * (1 - melt * 0.7);
-      const iceW = 100 + melt * 20;
-      const pudW = 40 + melt * 80;
+      const melt = smoothProgress / 100;       // 0 = solid, 1 = fully melted
+      const iceH = 160 * (1 - melt * 0.7);    // shrinks as it melts
+      const iceW = 100 + melt * 20;            // spreads wider as it melts
+      const pudW = 40 + melt * 80;             // puddle grows
       return (
         <div className="flex flex-col items-center justify-end h-full pb-8">
           <svg viewBox="0 0 200 220" width="180" height="200">
@@ -788,19 +792,77 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'rubik': {
-      const solved = smoothProgress < 10;
+      // Continuous 3D rotation
+      const rotY = fractalTime * 0.38;
+      const rotX = 0.45 + Math.sin(fractalTime * 0.11) * 0.08;
+      const cY = Math.cos(rotY), sY = Math.sin(rotY);
+      const cX = Math.cos(rotX), sX = Math.sin(rotX);
+      const H = 0.44; // half-size (gap ≈ 0.12 between cubies)
+
+      const project3D = (px: number, py: number, pz: number) => {
+        const x1 = px * cY + pz * sY, y1 = py, z1 = -px * sY + pz * cY;
+        return { sx: x1 * 28, sy: (y1 * cX - z1 * sX) * 28, depth: y1 * sX + z1 * cX };
+      };
+
+      // Rubik face colors per outward direction
+      const solvedColor: Record<string, string> = {
+        pz: '#f0f0f0', nz: '#eab308', px: '#f97316', nx: '#0ea5e9', py: '#ef4444', ny: '#22c55e',
+      };
+
+      // 6 face definitions: corner offsets + outward normal + direction key
+      const FACE_DEFS = [
+        { offs: [[-H,-H,H],[H,-H,H],[H,H,H],[-H,H,H]], nx:0, ny:0, nz:1, dir:'pz' },
+        { offs: [[-H,-H,-H],[H,-H,-H],[H,H,-H],[-H,H,-H]], nx:0, ny:0, nz:-1, dir:'nz' },
+        { offs: [[H,-H,-H],[H,H,-H],[H,H,H],[H,-H,H]], nx:1, ny:0, nz:0, dir:'px' },
+        { offs: [[-H,-H,-H],[-H,H,-H],[-H,H,H],[-H,-H,H]], nx:-1, ny:0, nz:0, dir:'nx' },
+        { offs: [[-H,H,-H],[H,H,-H],[H,H,H],[-H,H,H]], nx:0, ny:1, nz:0, dir:'py' },
+        { offs: [[-H,-H,-H],[H,-H,-H],[H,-H,H],[-H,-H,H]], nx:0, ny:-1, nz:0, dir:'ny' },
+      ];
+
+      const polys: { depth: number; pts: string; fill: string; k: string }[] = [];
+
+      rubikCubies.forEach((c, ci) => {
+        const cx0 = c.x - 1, cy0 = c.y - 1, cz0 = c.z - 1;
+        const isSolved = smoothProgress >= c.solveTime;
+        const delta = smoothProgress - c.solveTime;
+
+        FACE_DEFS.forEach((face, fi) => {
+          // Backface culling: rotate face normal, skip if facing away
+          const rnz_rot = -face.nx * sY + face.nz * cY;
+          const tnz = face.ny * sX + rnz_rot * cX;
+          if (tnz <= 0.04) return;
+
+          const pts = face.offs.map(([ox, oy, oz]) => project3D(cx0 + ox, cy0 + oy, cz0 + oz));
+          const avgDepth = pts.reduce((s, p) => s + p.depth, 0) / 4;
+          const ptStr = pts.map(p => `${p.sx.toFixed(1)},${p.sy.toFixed(1)}`).join(' ');
+          const baseColor = isSolved ? solvedColor[face.dir] : c.scrambledFaces[fi];
+
+          polys.push({ depth: avgDepth, pts: ptStr, fill: baseColor, k: `${c.id}_${fi}` });
+
+          // Pre-solve energy shimmer: pulses faster as solve approaches
+          const toSolve = c.solveTime - smoothProgress;
+          if (!isSolved && toSolve < 10) {
+            const intensity = (1 - toSolve / 10) * 0.45;
+            const pulse = intensity * Math.abs(Math.sin(fractalTime * (5 + intensity * 10) + ci * 2.1));
+            if (pulse > 0.02) polys.push({ depth: avgDepth + 0.001, pts: ptStr, fill: `rgba(255,255,255,${pulse.toFixed(2)})`, k: `${c.id}_${fi}_e` });
+          }
+          // Post-solve flash: bright snap that fades
+          if (isSolved && delta < 1.5) {
+            const flash = (1 - delta / 1.5) * 0.9;
+            polys.push({ depth: avgDepth + 0.001, pts: ptStr, fill: `rgba(255,255,255,${flash.toFixed(2)})`, k: `${c.id}_${fi}_f` });
+          }
+        });
+      });
+
+      polys.sort((a, b) => a.depth - b.depth);
+      const allSolved = rubikCubies.every(c => smoothProgress >= c.solveTime);
+
       return (
         <div className="flex items-center justify-center h-full">
-          <svg viewBox="-70 -80 200 200" width="200" height="200" className={solved ? 'rubik-solved' : 'rubik-float'}>
-            {rubikCubies.map(c => {
-              const isSolved = growth >= c.solveTime;
-              const topC = isSolved ? c.solvedTop : c.scrambledTop;
-              const rightC = isSolved ? c.solvedRight : c.scrambledRight;
-              const leftC = isSolved ? c.solvedLeft : c.scrambledLeft;
-              const s = 16, g = 1;
-              const bx = c.x * (s+g) - 25, by = c.y * (s+g) - 25;
-              return renderIsoBlock(bx, by, c.z*(s+g), s, s, s, { top: topC, left: leftC, right: rightC }, 'rgba(0,0,0,0.3)', 0.5, c.id);
-            })}
+          <svg viewBox="-88 -88 176 176" width="220" height="220" className={allSolved ? 'rubik-solved' : ''}>
+            {polys.map(p => (
+              <polygon key={p.k} points={p.pts} fill={p.fill} stroke="#050508" strokeWidth={0.5} strokeLinejoin="round" />
+            ))}
           </svg>
         </div>
       );
@@ -829,7 +891,7 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
     }
 
     case 'maze': {
-      const pathProgress = Math.floor((1 - smoothProgress / 100) * mazePath.length);
+      const pathProgress = Math.floor((smoothProgress / 100) * mazePath.length);
       const cellSize = 13, offX = 8, offY = 8;
       return (
         <div className="flex items-center justify-center h-full">

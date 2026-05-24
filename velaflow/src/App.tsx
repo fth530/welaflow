@@ -1,27 +1,100 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useTimer } from './hooks/useTimer';
+import { useSession } from './hooks/useSession';
 import { useAnimationLoop } from './hooks/useAnimationLoop';
 import { MODES_UI } from './constants/modes';
 import { TopBar } from './components/TopBar';
 import { ModeSelector } from './components/ModeSelector';
 import { TimerDisplay } from './components/TimerDisplay';
 import { ControlButtons } from './components/ControlButtons';
+import { CurrentTask } from './components/CurrentTask';
 import { Settings } from './components/Settings';
 import { ThemeDock } from './components/ThemeDock';
 import { Particles } from './components/Particles';
 import { AmbientGlow } from './components/AmbientGlow';
 import { ThemeView } from './themes/ThemeView';
+import { StatsModal } from './components/StatsModal';
+import { TaskPanel } from './components/TaskPanel';
 import './styles/timer.css';
 
+// Gentle chime via Web Audio API
+function playChime() {
+  try {
+    const ctx = new AudioContext();
+    const freqs = [880, 1100, 1320];
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const t = ctx.currentTime + i * 0.18;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.18, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+      osc.start(t);
+      osc.stop(t + 0.9);
+    });
+  } catch { /* AudioContext blocked in some cases */ }
+}
+
+const MODE_EMOJI: Record<string, string> = {
+  focus: '🍅', shortBreak: '☕', longBreak: '🌙', custom: '⏱',
+};
+
 export default function App() {
-  const timer = useTimer();
-  const { smoothProgress, fractalTime, growth, getScale, getDrawProgress, getOrigamiPoints } =
+  const session = useSession();
+
+  const handleSessionComplete = useCallback((mode: string, durationMinutes: number) => {
+    session.addSession(mode, durationMinutes, session.activeTask?.text);
+    playChime();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const isBreak = mode !== 'focus';
+      new Notification(isBreak ? 'Mola bitti! 🍅' : 'Odak tamamlandı! ☕', {
+        body: isBreak ? 'Odak zamanı başlıyor.' : 'Kısa bir mola hak ettin.',
+      });
+    }
+  }, [session.activeTask, session.addSession]);
+
+  const timer = useTimer(handleSessionComplete, session.todayCount);
+  const { smoothProgress, fractalTime, getOrigamiPoints } =
     useAnimationLoop(timer.progressPercentage, timer.isActive);
-  const [currentTheme, setCurrentTheme] = useState('candle');
+
+  const [currentTheme, setCurrentTheme] = useState(() =>
+    localStorage.getItem('vela_theme') || 'candle'
+  );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isTasksOpen, setIsTasksOpen] = useState(false);
+  const notifRequestedRef = useRef(false);
+
+  // Persist theme
+  const handleThemeChange = (theme: string) => {
+    setCurrentTheme(theme);
+    localStorage.setItem('vela_theme', theme);
+  };
+
+  // Tab title
+  useEffect(() => {
+    const emoji = MODE_EMOJI[timer.currentMode] ?? '⏱';
+    document.title = timer.isActive
+      ? `${emoji} ${timer.formatTime(timer.timeLeft)} · VelaFlow`
+      : 'VelaFlow';
+  }, [timer.timeLeft, timer.isActive, timer.currentMode, timer.formatTime]);
+
+  // Request notification permission on first start
+  useEffect(() => {
+    if (timer.isActive && !notifRequestedRef.current && 'Notification' in window && Notification.permission === 'default') {
+      notifRequestedRef.current = true;
+      Notification.requestPermission();
+    }
+  }, [timer.isActive]);
 
   const modeData = MODES_UI[timer.currentMode];
   const isCmp = timer.progressPercentage === 0;
+
+  // Cycle position: how many focus sessions done in current 4-session cycle
+  const cyclePosition = session.todayCount % 4;
 
   const particles = useMemo(() => {
     const count = currentTheme === 'bomb' ? 25 : 18;
@@ -67,6 +140,31 @@ export default function App() {
           onDurationChange={timer.handleDurationChange}
         />
 
+        {isStatsOpen && (
+          <StatsModal
+            onClose={() => setIsStatsOpen(false)}
+            todayCount={session.todayCount}
+            todayMinutes={session.todayMinutes}
+            streak={session.streak}
+            weeklyData={session.weeklyData}
+            ringColor={modeData.ringColor}
+            onClearHistory={session.clearHistory}
+          />
+        )}
+
+        {isTasksOpen && (
+          <TaskPanel
+            onClose={() => setIsTasksOpen(false)}
+            tasks={session.tasks}
+            activeTaskId={session.activeTaskId}
+            ringColor={modeData.ringColor}
+            onAddTask={session.addTask}
+            onToggleTask={session.toggleTask}
+            onDeleteTask={session.deleteTask}
+            onSetActive={session.setActiveTask}
+          />
+        )}
+
         <div className="absolute inset-0 rounded-[54px] shadow-[inset_0_0_30px_rgba(255,255,255,0.03)] z-40 pointer-events-none" aria-hidden="true" />
         <div
           className="absolute inset-0 z-[1] opacity-[0.06] pointer-events-none mix-blend-overlay"
@@ -85,6 +183,9 @@ export default function App() {
           shadow={modeData.shadow}
           textColor={modeData.textColor}
           onSettingsOpen={() => setIsSettingsOpen(true)}
+          onStatsOpen={() => setIsStatsOpen(true)}
+          todayCount={session.todayCount}
+          streak={session.streak}
         />
 
         <ModeSelector
@@ -101,7 +202,13 @@ export default function App() {
           getEndTime={timer.getEndTime}
         />
 
-        <ThemeDock currentTheme={currentTheme} onChangeTheme={setCurrentTheme} />
+        <CurrentTask
+          taskText={session.activeTask?.text ?? ''}
+          ringColor={modeData.ringColor}
+          cyclePosition={cyclePosition}
+        />
+
+        <ThemeDock currentTheme={currentTheme} onChangeTheme={handleThemeChange} />
 
         <div className="flex-1 flex items-center justify-center relative z-20 overflow-hidden pr-16" style={{ minHeight: 0 }}>
           <ThemeView
@@ -113,9 +220,6 @@ export default function App() {
             timeLeft={timer.timeLeft}
             isCmp={isCmp}
             formatTime={timer.formatTime}
-            growth={growth}
-            getScale={getScale}
-            getDrawProgress={getDrawProgress}
             getOrigamiPoints={getOrigamiPoints}
           />
           <Particles isActive={timer.isActive} particles={particles} />
@@ -126,6 +230,7 @@ export default function App() {
           modeData={modeData}
           onToggle={timer.toggleTimer}
           onReset={timer.resetTimer}
+          onTasksOpen={() => setIsTasksOpen(true)}
         />
       </main>
     </div>

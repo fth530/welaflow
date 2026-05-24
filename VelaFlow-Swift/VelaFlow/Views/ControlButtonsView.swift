@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ControlButtonsView: View {
     @EnvironmentObject var vm: TimerViewModel
+    let onTasksOpen: () -> Void
 
     private let impact = UIImpactFeedbackGenerator(style: .medium)
     private let lightImpact = UIImpactFeedbackGenerator(style: .light)
@@ -42,8 +43,10 @@ struct ControlButtonsView: View {
             }
             .buttonStyle(ScaleButtonStyle())
 
-            CircleButton(icon: "sun.min") { /* future: brightness/ambient */ }
-                .opacity(0.4)
+            CircleButton(icon: "checkmark.square") {
+                lightImpact.impactOccurred()
+                onTasksOpen()
+            }
         }
     }
 }

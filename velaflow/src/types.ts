@@ -39,3 +39,28 @@ export interface TimerState {
   isSettingsOpen: boolean;
   currentTime: Date;
 }
+
+export interface SessionEntry {
+  id: string;
+  date: string;
+  mode: string;
+  durationMinutes: number;
+  completedAt: number;
+  taskText?: string;
+}
+
+export interface Task {
+  id: string;
+  text: string;
+  pomodoroGoal: number;
+  pomodorosDone: number;
+  completed: boolean;
+  createdAt: number;
+}
+
+export interface DayStats {
+  date: string;
+  dayLabel: string;
+  count: number;
+  minutes: number;
+}

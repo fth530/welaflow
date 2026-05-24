@@ -1,21 +1,63 @@
 import SwiftUI
 import Combine
 import UserNotifications
+import AudioToolbox
 
 @MainActor
 class TimerViewModel: ObservableObject {
-    @Published var durations: [TimerMode: Int] = Dictionary(
-        uniqueKeysWithValues: TimerMode.allCases.map { ($0, $0.defaultMinutes) }
-    )
+
+    // MARK: - Published state
+
+    @Published var durations: [TimerMode: Int]
     @Published var currentMode: TimerMode = .focus
-    @Published var currentTheme: AppTheme = .candle
-    @Published var timeLeft: Int = 25 * 60
+    @Published var currentTheme: AppTheme
+    @Published var timeLeft: Int
     @Published var isActive: Bool = false
     @Published var isSettingsOpen: Bool = false
+    @Published var cyclePosition: Int = 0   // 0-3 within a 4-focus cycle
+
+    // MARK: - Callback (set by ContentView)
+
+    var onSessionComplete: ((TimerMode, Int) -> Void)?
+
+    // MARK: - Private
 
     private var ticker: Timer?
     private var bgDate: Date?
     private var pendingNotifId: String?
+    private var cancellables = Set<AnyCancellable>()
+
+    // MARK: - Init
+
+    init() {
+        // Load persisted durations
+        if let data = UserDefaults.standard.data(forKey: "vela_durations"),
+           let decoded = try? JSONDecoder().decode([String: Int].self, from: data) {
+            durations = Dictionary(uniqueKeysWithValues: TimerMode.allCases.map { mode in
+                (mode, decoded[mode.rawValue] ?? mode.defaultMinutes)
+            })
+        } else {
+            durations = Dictionary(uniqueKeysWithValues: TimerMode.allCases.map { ($0, $0.defaultMinutes) })
+        }
+
+        // Load persisted theme
+        if let raw = UserDefaults.standard.string(forKey: "vela_theme"),
+           let theme = AppTheme(rawValue: raw) {
+            currentTheme = theme
+        } else {
+            currentTheme = .candle
+        }
+
+        timeLeft = (durations[.focus] ?? 25) * 60
+
+        // Persist theme changes
+        $currentTheme
+            .dropFirst()
+            .sink { UserDefaults.standard.set($0.rawValue, forKey: "vela_theme") }
+            .store(in: &cancellables)
+    }
+
+    // MARK: - Computed
 
     var maxTime: Int { (durations[currentMode] ?? currentMode.defaultMinutes) * 60 }
     var progress: Double { Double(timeLeft) / Double(maxTime) }
@@ -39,6 +81,10 @@ class TimerViewModel: ObservableObject {
     func setDuration(_ m: TimerMode, minutes: Int) {
         durations[m] = minutes
         if currentMode == m && !isActive { timeLeft = minutes * 60 }
+        let encoded = Dictionary(uniqueKeysWithValues: durations.map { ($0.key.rawValue, $0.value) })
+        if let data = try? JSONEncoder().encode(encoded) {
+            UserDefaults.standard.set(data, forKey: "vela_durations")
+        }
     }
 
     // MARK: - Background handling
@@ -51,18 +97,17 @@ class TimerViewModel: ObservableObject {
         timeLeft = max(0, timeLeft - elapsed)
         bgDate = nil
         if timeLeft == 0 {
-            pause()
+            handleTimerComplete()
         } else {
             cancelNotif()
             scheduleNotif()
         }
     }
 
-    // MARK: - Private
+    // MARK: - Private timer logic
 
     private func start() {
         ticker?.invalidate()
-        ticker = nil
         isActive = true
         scheduleNotif()
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -71,7 +116,7 @@ class TimerViewModel: ObservableObject {
                 if self.timeLeft > 0 {
                     self.timeLeft -= 1
                 } else {
-                    self.pause()
+                    self.handleTimerComplete()
                 }
             }
         }
@@ -84,11 +129,42 @@ class TimerViewModel: ObservableObject {
         cancelNotif()
     }
 
+    private func handleTimerComplete() {
+        let completedMode = currentMode
+        let duration = durations[completedMode] ?? completedMode.defaultMinutes
+        pause()
+        onSessionComplete?(completedMode, duration)
+        playCompletionFeedback()
+
+        // Auto-cycle (not for custom mode)
+        guard completedMode != .custom else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            if completedMode == .focus {
+                self.cyclePosition = (self.cyclePosition + 1) % 4
+                let nextMode: TimerMode = self.cyclePosition == 0 ? .longBreak : .shortBreak
+                self.changeMode(nextMode)
+                self.start()
+            } else {
+                self.changeMode(.focus)
+                self.start()
+            }
+        }
+    }
+
+    private func playCompletionFeedback() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        AudioServicesPlaySystemSound(1057) // Tink
+    }
+
+    // MARK: - Notifications
+
     private func scheduleNotif() {
         let center = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
+        let isBreak = currentMode != .focus
         content.title = "VelaFlow"
-        content.body = "\(mode.label) tamamlandı! 🎉"
+        content.body  = isBreak ? "Mola bitti! Odak zamanı 🍅" : "Odak tamamlandı! Mola hak ettin ☕"
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(timeLeft), repeats: false)
         let id = UUID().uuidString
