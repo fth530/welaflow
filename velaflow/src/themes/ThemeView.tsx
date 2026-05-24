@@ -593,6 +593,120 @@ export function ThemeView({ currentTheme, modeData, smoothProgress, fractalTime,
       );
     }
 
+    case 'aurora': {
+      return (
+        <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
+          <svg viewBox="0 0 200 200" width="200" height="200" style={{ overflow: 'visible' }}>
+            <defs>
+              {[0,1,2,3,4].map(i => (
+                <linearGradient key={i} id={`aurora-grad-${i}`} x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="transparent" />
+                  <stop offset="30%" stopColor={i % 2 === 0 ? modeData.flameCore : modeData.ringColor} stopOpacity={String(0.6 - i * 0.08)} />
+                  <stop offset="65%" stopColor={i % 2 === 0 ? modeData.ringColor : modeData.particleColor} stopOpacity={String(0.5 - i * 0.06)} />
+                  <stop offset="100%" stopColor="transparent" />
+                </linearGradient>
+              ))}
+              <filter id="aurora-blur"><feGaussianBlur stdDeviation="7" /></filter>
+            </defs>
+            {/* Stars */}
+            {[{x:18,y:14},{x:58,y:8},{x:128,y:19},{x:168,y:11},{x:88,y:5},{x:153,y:28},{x:42,y:24},{x:105,y:16},{x:75,y:10}].map((s,i) => (
+              <circle key={i} cx={s.x} cy={s.y} r={0.7 + (i % 3) * 0.5} fill="white"
+                className="aurora-star" style={{ '--del': `${i * 0.45}s` } as CSSProperties} />
+            ))}
+            {/* Aurora bands */}
+            {[0,1,2,3,4].map(i => (
+              <ellipse key={i} cx="100" cy={55 + i * 24} rx={88 - i * 5} ry={13 + i * 3}
+                fill={`url(#aurora-grad-${i})`} filter="url(#aurora-blur)"
+                className="aurora-band"
+                style={{ '--del': `${i * 0.55}s`, '--amp': `${-(8 + i * 4)}px` } as CSSProperties} />
+            ))}
+            {/* Horizon glow */}
+            <ellipse cx="100" cy="185" rx="90" ry="18"
+              fill={modeData.glow2} opacity="0.25" style={{ filter: 'blur(10px)' }} />
+          </svg>
+        </div>
+      );
+    }
+
+    case 'fireflies': {
+      const activeCount = Math.max(3, Math.round(smoothProgress / 100 * 15));
+      const ffs = [
+        {x:30,y:140},{x:70,y:80},{x:120,y:150},{x:160,y:90},{x:50,y:50},
+        {x:90,y:170},{x:145,y:40},{x:20,y:110},{x:178,y:130},{x:80,y:30},
+        {x:130,y:110},{x:40,y:170},{x:100,y:60},{x:165,y:65},{x:60,y:130}
+      ];
+      return (
+        <div className="flex items-center justify-center h-full" style={{ position: 'relative', overflow: 'hidden' }}>
+          <svg viewBox="0 0 200 200" width="200" height="200">
+            <defs>
+              <radialGradient id="ff-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor={modeData.flameCore} stopOpacity="0.9" />
+                <stop offset="100%" stopColor={modeData.flameCore} stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            {/* Ground */}
+            <path d="M 0 178 C 35 165, 70 172, 100 168 C 135 163, 165 173, 200 168 L 200 200 L 0 200 Z"
+              fill={modeData.glow2} opacity="0.12" />
+            {/* Tree silhouettes */}
+            {[{x:28,h:55},{x:75,h:45},{x:148,h:60},{x:178,h:40}].map((t,i) => (
+              <g key={i}>
+                <line x1={t.x} y1={185} x2={t.x} y2={185-t.h} stroke={modeData.ringColor} strokeWidth="2" opacity="0.15" />
+                <ellipse cx={t.x} cy={185-t.h-12} rx={12} ry={16} fill={modeData.ringColor} opacity="0.08" />
+              </g>
+            ))}
+            {/* Fireflies */}
+            {ffs.slice(0, activeCount).map((f,i) => (
+              <g key={i} className="firefly" style={{ '--del': `${i * 0.38}s`, '--dur': `${2.2 + (i % 4) * 0.45}s` } as CSSProperties}>
+                <circle cx={f.x} cy={f.y} r="9" fill="url(#ff-glow)" opacity="0.5" />
+                <circle cx={f.x} cy={f.y} r="2.2" fill={modeData.flameCore} />
+              </g>
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
+    case 'dna': {
+      const t = fractalTime * 0.7;
+      const segments = 28;
+      const pts = Array.from({length: segments + 1}, (_, idx) => {
+        const frac = idx / segments;
+        const angle = frac * Math.PI * 4 + t;
+        const y = 10 + frac * 180;
+        return { x1: 100 + Math.cos(angle) * 52, x2: 100 + Math.cos(angle + Math.PI) * 52, y, depth: Math.cos(angle) };
+      });
+      const rungPts = pts.filter((_, i) => i % 3 === 0 && i > 0 && i < segments);
+      return (
+        <div className="flex items-center justify-center h-full">
+          <svg viewBox="0 0 200 200" width="160" height="200">
+            {/* Rungs (behind strands) */}
+            {rungPts.map((p,i) => (
+              <line key={i} x1={p.x1} y1={p.y} x2={p.x2} y2={p.y}
+                stroke={p.depth > 0 ? modeData.flameCore : modeData.glow2}
+                strokeWidth={1.2 + Math.abs(p.depth) * 0.8}
+                strokeLinecap="round"
+                opacity={0.3 + Math.abs(p.depth) * 0.65} />
+            ))}
+            {/* Strand 1 */}
+            <polyline points={pts.map(p => `${p.x1},${p.y}`).join(' ')}
+              fill="none" stroke={modeData.ringColor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+              style={{ filter: `drop-shadow(0 0 5px ${modeData.shadow})` }} />
+            {/* Strand 2 */}
+            <polyline points={pts.map(p => `${p.x2},${p.y}`).join(' ')}
+              fill="none" stroke={modeData.particleColor} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+              style={{ filter: `drop-shadow(0 0 5px ${modeData.shadow})` }} />
+            {/* Nodes */}
+            {rungPts.map((p,i) => (
+              <g key={i}>
+                <circle cx={p.x1} cy={p.y} r={2.5 + Math.abs(p.depth) * 0.5} fill={modeData.ringColor} opacity="0.9" />
+                <circle cx={p.x2} cy={p.y} r={2.5 + Math.abs(p.depth) * 0.5} fill={modeData.particleColor} opacity="0.9" />
+              </g>
+            ))}
+          </svg>
+        </div>
+      );
+    }
+
     default:
       return null;
   }

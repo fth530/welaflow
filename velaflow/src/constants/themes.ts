@@ -1,4 +1,4 @@
-import { Flame, Hourglass, SendHorizontal, Leaf, Droplets, Disc, Bomb, Aperture, Settings, Rocket, BatteryCharging, Blocks, Building, Snowflake, Mountain, Wind, Beaker, RadioTower, Zap, Box, Waves, Route } from 'lucide-react';
+import { Flame, Hourglass, SendHorizontal, Leaf, Droplets, Disc, Bomb, Aperture, Settings, Rocket, BatteryCharging, Blocks, Building, Snowflake, Mountain, Wind, Beaker, RadioTower, Zap, Box, Waves, Route, Sparkles, Flashlight, Dna } from 'lucide-react';
 import type { ThemeConfig } from '../types';
 
 export const THEMES: Record<string, ThemeConfig> = {
@@ -24,4 +24,7 @@ export const THEMES: Record<string, ThemeConfig> = {
   rubik:        { id: 'rubik',        label: 'Zeka Küpü',        desc: 'Kendi kendine çözülen karmaşa',      icon: Box },
   zen:          { id: 'zen',          label: 'Zen Bahçesi',      desc: 'Kumların üzerindeki huzur',          icon: Waves },
   maze:         { id: 'maze',         label: 'Mini Labirent',    desc: 'Işığın çıkış yolu',                  icon: Route },
+  aurora:       { id: 'aurora',       label: 'Kutup Işığı',      desc: 'Gece göğünde dans eden renkler',     icon: Sparkles },
+  fireflies:    { id: 'fireflies',    label: 'Ateş Böcekleri',   desc: 'Geceyi aydınlatan mini ışıklar',     icon: Flashlight },
+  dna:          { id: 'dna',          label: 'DNA Sarmalı',      desc: 'Dönen çift sarmal odak enerjisi',    icon: Dna },
 };

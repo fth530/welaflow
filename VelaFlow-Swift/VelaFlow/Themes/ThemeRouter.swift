@@ -28,6 +28,9 @@ struct ThemeRouter: View {
             case .rubik:        RubikView()
             case .zen:          ZenView()
             case .maze:         MazeView()
+            case .aurora:       AuroraView()
+            case .fireflies:    FirefliesView()
+            case .dna:          DNAView()
             }
         }
         .environmentObject(vm)

@@ -85,6 +85,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
     case candle, hourglass, origami, tree, lava, vinyl, bomb, blackhole
     case gears, space, battery, blocks, construction, icecube, volcano
     case jellyfish, potion, cyberpunk, prism, rubik, zen, maze
+    case aurora, fireflies, dna
     var id: String { rawValue }
 
     var label: String {
@@ -111,6 +112,9 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rubik:        return "Zeka Küpü"
         case .zen:          return "Zen Bahçesi"
         case .maze:         return "Mini Labirent"
+        case .aurora:       return "Kutup Işığı"
+        case .fireflies:    return "Ateş Böcekleri"
+        case .dna:          return "DNA Sarmalı"
         }
     }
 
@@ -138,6 +142,9 @@ enum AppTheme: String, CaseIterable, Identifiable {
         case .rubik:        return "cube.fill"
         case .zen:          return "water.waves"
         case .maze:         return "arrow.triangle.branch"
+        case .aurora:       return "sparkles"
+        case .fireflies:    return "light.beacon.min.fill"
+        case .dna:          return "staroflife.fill"
         }
     }
 }
