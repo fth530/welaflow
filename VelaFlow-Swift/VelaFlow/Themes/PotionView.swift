@@ -105,16 +105,23 @@ private struct BubbleView: View {
             .frame(width: state.size, height: state.size)
             .offset(x: state.x, y: offsetY)
             .opacity(opacity)
-            .onAppear {
-                guard isActive else { return }
-                DispatchQueue.main.asyncAfter(deadline: .now() + state.delay) {
-                    withAnimation(.easeOut(duration: state.duration).repeatForever(autoreverses: false)) {
-                        offsetY = -80
-                        opacity = 0
-                    }
-                    opacity = 0.8
-                }
+            .onAppear { startIfActive() }
+            .onChange(of: isActive) { _, active in
+                if active { startIfActive() } else { offsetY = 0; opacity = 0 }
             }
+    }
+
+    private func startIfActive() {
+        guard isActive else { return }
+        offsetY = 0
+        opacity = 0
+        DispatchQueue.main.asyncAfter(deadline: .now() + state.delay) {
+            withAnimation(.easeOut(duration: state.duration).repeatForever(autoreverses: false)) {
+                offsetY = -80
+                opacity = 0
+            }
+            opacity = 0.8
+        }
     }
 }
 

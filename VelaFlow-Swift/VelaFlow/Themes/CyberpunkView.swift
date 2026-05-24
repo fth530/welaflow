@@ -91,7 +91,7 @@ struct CyberpunkView: View {
             withAnimation(.easeInOut(duration: 4).repeatForever(autoreverses: false)) {
                 rainOffset = 300
             }
-            withAnimation(.easeInOut(duration: 0.1).repeatCount(5, autoreverses: true).delay(2)) {
+            withAnimation(.easeInOut(duration: 0.12).repeatForever(autoreverses: true).delay(2)) {
                 neonFlicker = true
             }
             withAnimation(.linear(duration: 3).repeatForever(autoreverses: false)) {
