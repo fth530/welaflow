@@ -14,7 +14,7 @@ class TimerViewModel: ObservableObject {
     @Published var timeLeft: Int
     @Published var isActive: Bool = false
     @Published var isSettingsOpen: Bool = false
-    @Published var cyclePosition: Int = 0   // 0-3 within a 4-focus cycle
+    @Published var cyclePosition: Int = 0
 
     // MARK: - Callback (set by ContentView)
 
@@ -27,10 +27,13 @@ class TimerViewModel: ObservableObject {
     private var pendingNotifId: String?
     private var cancellables = Set<AnyCancellable>()
 
+    // Date-based accuracy: record start time and starting timeLeft
+    private var timerStartedAt: Date?
+    private var timerStartedWith: Int = 0
+
     // MARK: - Init
 
     init() {
-        // Load persisted durations
         if let data = UserDefaults.standard.data(forKey: "vela_durations"),
            let decoded = try? JSONDecoder().decode([String: Int].self, from: data) {
             durations = Dictionary(uniqueKeysWithValues: TimerMode.allCases.map { mode in
@@ -40,7 +43,6 @@ class TimerViewModel: ObservableObject {
             durations = Dictionary(uniqueKeysWithValues: TimerMode.allCases.map { ($0, $0.defaultMinutes) })
         }
 
-        // Load persisted theme
         if let raw = UserDefaults.standard.string(forKey: "vela_theme"),
            let theme = AppTheme(rawValue: raw) {
             currentTheme = theme
@@ -50,11 +52,14 @@ class TimerViewModel: ObservableObject {
 
         timeLeft = (durations[.focus] ?? 25) * 60
 
-        // Persist theme changes
         $currentTheme
             .dropFirst()
             .sink { UserDefaults.standard.set($0.rawValue, forKey: "vela_theme") }
             .store(in: &cancellables)
+    }
+
+    deinit {
+        ticker?.invalidate()
     }
 
     // MARK: - Computed
@@ -95,6 +100,10 @@ class TimerViewModel: ObservableObject {
         guard let bg = bgDate, isActive else { bgDate = nil; return }
         let elapsed = Int(Date().timeIntervalSince(bg))
         timeLeft = max(0, timeLeft - elapsed)
+        // Adjust the start reference so future ticks remain accurate
+        if let startedAt = timerStartedAt {
+            timerStartedAt = startedAt.addingTimeInterval(-TimeInterval(elapsed))
+        }
         bgDate = nil
         if timeLeft == 0 {
             handleTimerComplete()
@@ -109,13 +118,17 @@ class TimerViewModel: ObservableObject {
     private func start() {
         ticker?.invalidate()
         isActive = true
+        timerStartedAt = Date()
+        timerStartedWith = timeLeft
         scheduleNotif()
-        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        // Poll at 4Hz for sub-second accuracy without excessive CPU use
+        ticker = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self else { return }
-                if self.timeLeft > 0 {
-                    self.timeLeft -= 1
-                } else {
+                guard let self, let startedAt = self.timerStartedAt else { return }
+                let elapsed = Int(Date().timeIntervalSince(startedAt))
+                let newLeft = max(0, self.timerStartedWith - elapsed)
+                self.timeLeft = newLeft
+                if newLeft == 0 {
                     self.handleTimerComplete()
                 }
             }
@@ -126,6 +139,7 @@ class TimerViewModel: ObservableObject {
         isActive = false
         ticker?.invalidate()
         ticker = nil
+        timerStartedAt = nil
         cancelNotif()
     }
 
@@ -136,7 +150,6 @@ class TimerViewModel: ObservableObject {
         onSessionComplete?(completedMode, duration)
         playCompletionFeedback()
 
-        // Auto-cycle (not for custom mode)
         guard completedMode != .custom else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self else { return }
@@ -154,12 +167,14 @@ class TimerViewModel: ObservableObject {
 
     private func playCompletionFeedback() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        AudioServicesPlaySystemSound(1057) // Tink
+        AudioServicesPlaySystemSound(1057)
     }
 
     // MARK: - Notifications
 
     private func scheduleNotif() {
+        // Cancel any existing notification before scheduling a new one
+        cancelNotif()
         let center = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
         let isBreak = currentMode != .focus

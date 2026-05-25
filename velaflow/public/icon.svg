@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="120" fill="#030201"/>
+  <!-- Outer ring -->
+  <circle cx="256" cy="256" r="180" fill="none" stroke="rgba(245,158,11,0.25)" stroke-width="6"/>
+  <!-- Progress arc ~72% -->
+  <circle cx="256" cy="256" r="180" fill="none" stroke="#f59e0b" stroke-width="10"
+    stroke-linecap="round"
+    stroke-dasharray="1131" stroke-dashoffset="316"
+    transform="rotate(-90 256 256)"
+    style="filter:drop-shadow(0 0 12px #f59e0b)"/>
+  <!-- Inner glow -->
+  <circle cx="256" cy="256" r="120" fill="rgba(245,158,11,0.06)"/>
+  <!-- Sparkle / V letter -->
+  <text x="256" y="300" text-anchor="middle" font-family="Georgia,serif" font-style="italic"
+    font-size="140" fill="white" opacity="0.95">V</text>
+</svg>

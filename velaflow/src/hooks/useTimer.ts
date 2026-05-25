@@ -31,6 +31,8 @@ export function useTimer(
   modeRef.current = currentMode;
   const onCompleteRef = useRef(onSessionComplete);
   onCompleteRef.current = onSessionComplete;
+  const timeLeftRef = useRef(timeLeft);
+  timeLeftRef.current = timeLeft;
 
   // Clock tick
   useEffect(() => {
@@ -38,37 +40,40 @@ export function useTimer(
     return () => clearInterval(t);
   }, []);
 
-  // Countdown + session complete + auto-cycle
+  // Countdown — Date.now() reference eliminates setInterval drift
   useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | null = null;
+    if (!isActive || timeLeftRef.current === 0) return;
+    const startedAt = Date.now();
+    const startedWith = timeLeftRef.current;
+    const id = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      setTimeLeft(Math.max(0, startedWith - elapsed));
+    }, 250);
+    return () => clearInterval(id);
+  }, [isActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (isActive && timeLeft > 0) {
-      interval = setInterval(() => setTimeLeft(t => t - 1), 1000);
-    } else if (timeLeft === 0 && isActive) {
-      setIsActive(false);
-      const completedMode = modeRef.current;
-      const durs = durRef.current;
+  // Session complete + auto-cycle (fires when timeLeft hits 0 while active)
+  useEffect(() => {
+    if (timeLeft !== 0 || !isActive) return;
+    setIsActive(false);
+    const completedMode = modeRef.current;
+    onCompleteRef.current?.(completedMode, durRef.current[completedMode]);
 
-      onCompleteRef.current?.(completedMode, durs[completedMode]);
-
-      if (CYCLING_MODES.includes(completedMode)) {
-        setTimeout(() => {
-          let nextMode: string;
-          if (completedMode === 'focus') {
-            cycleRef.current = (cycleRef.current + 1) % 4;
-            nextMode = cycleRef.current === 0 ? 'longBreak' : 'shortBreak';
-          } else {
-            nextMode = 'focus';
-          }
-          setCurrentMode(nextMode);
-          setTimeLeft(durRef.current[nextMode] * 60);
-          setIsActive(true);
-        }, 1500);
-      }
+    if (CYCLING_MODES.includes(completedMode)) {
+      setTimeout(() => {
+        let nextMode: string;
+        if (completedMode === 'focus') {
+          cycleRef.current = (cycleRef.current + 1) % 4;
+          nextMode = cycleRef.current === 0 ? 'longBreak' : 'shortBreak';
+        } else {
+          nextMode = 'focus';
+        }
+        setCurrentMode(nextMode);
+        setTimeLeft(durRef.current[nextMode] * 60);
+        setIsActive(true);
+      }, 1500);
     }
-
-    return () => { if (interval) clearInterval(interval); };
-  }, [isActive, timeLeft]);
+  }, [timeLeft, isActive]);
 
   // Reset time when mode or durations change (only when paused)
   useEffect(() => {

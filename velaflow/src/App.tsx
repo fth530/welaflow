@@ -15,6 +15,7 @@ import { AmbientGlow } from './components/AmbientGlow';
 import { ThemeView } from './themes/ThemeView';
 import { StatsModal } from './components/StatsModal';
 import { TaskPanel } from './components/TaskPanel';
+import { OnboardingView } from './components/OnboardingView';
 import './styles/timer.css';
 
 // Gentle chime via Web Audio API
@@ -43,6 +44,23 @@ const MODE_EMOJI: Record<string, string> = {
 };
 
 export default function App() {
+  const [onboardingDone, setOnboardingDone] = useState(
+    () => localStorage.getItem('vela_onboarding_done') === '1'
+  );
+
+  const handleOnboardingComplete = () => {
+    localStorage.setItem('vela_onboarding_done', '1');
+    setOnboardingDone(true);
+  };
+
+  if (!onboardingDone) {
+    return <OnboardingView onComplete={handleOnboardingComplete} />;
+  }
+
+  return <AppMain />;
+}
+
+function AppMain() {
   const session = useSession();
 
   const handleSessionComplete = useCallback((mode: string, durationMinutes: number) => {
