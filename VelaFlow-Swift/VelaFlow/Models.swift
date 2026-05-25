@@ -20,10 +20,11 @@ enum TimerMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var config: ModeConfig {
+        let lm = LocalizationManager.shared
         switch self {
         case .focus:
             return ModeConfig(
-                id: "focus", label: "Odak", sfSymbol: "brain",
+                id: "focus", label: lm.t("mode_focus"), sfSymbol: "brain",
                 ringColor:     Color(hex: "#f59e0b"),
                 particleColor: Color(hex: "#fbbf24"),
                 flameCore:     Color(hex: "#fef3c7"),
@@ -36,7 +37,7 @@ enum TimerMode: String, CaseIterable, Identifiable {
             )
         case .shortBreak:
             return ModeConfig(
-                id: "shortBreak", label: "Kısa Mola", sfSymbol: "cup.and.saucer.fill",
+                id: "shortBreak", label: lm.t("mode_shortBreak"), sfSymbol: "cup.and.saucer.fill",
                 ringColor:     Color(hex: "#06b6d4"),
                 particleColor: Color(hex: "#67e8f9"),
                 flameCore:     Color(hex: "#ecfeff"),
@@ -49,7 +50,7 @@ enum TimerMode: String, CaseIterable, Identifiable {
             )
         case .longBreak:
             return ModeConfig(
-                id: "longBreak", label: "Uzun Mola", sfSymbol: "moon.fill",
+                id: "longBreak", label: lm.t("mode_longBreak"), sfSymbol: "moon.fill",
                 ringColor:     Color(hex: "#a855f7"),
                 particleColor: Color(hex: "#d8b4fe"),
                 flameCore:     Color(hex: "#faf5ff"),
@@ -62,7 +63,7 @@ enum TimerMode: String, CaseIterable, Identifiable {
             )
         case .custom:
             return ModeConfig(
-                id: "custom", label: "Özel", sfSymbol: "slider.horizontal.3",
+                id: "custom", label: lm.t("mode_custom"), sfSymbol: "slider.horizontal.3",
                 ringColor:     Color(hex: "#10b981"),
                 particleColor: Color(hex: "#34d399"),
                 flameCore:     Color(hex: "#ecfdf5"),
@@ -89,33 +90,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var label: String {
-        switch self {
-        case .candle:       return "Eriyen Mum"
-        case .hourglass:    return "Kum Saati"
-        case .origami:      return "Origami"
-        case .tree:         return "Büyüyen Ağaç"
-        case .lava:         return "Lav Lambası"
-        case .vinyl:        return "Dönen Plak"
-        case .bomb:         return "Saatli Bomba"
-        case .blackhole:    return "Kara Delik"
-        case .gears:        return "Mekanik Çarklar"
-        case .space:        return "Uzay Görevi"
-        case .battery:      return "Zihinsel Şarj"
-        case .blocks:       return "Düşen Bloklar"
-        case .construction: return "İzometrik İnşaat"
-        case .icecube:      return "Eriyen Buz"
-        case .volcano:      return "Uyanan Volkan"
-        case .jellyfish:    return "Derin Deniz"
-        case .potion:       return "Büyülü İksir"
-        case .cyberpunk:    return "Neon Şehir"
-        case .prism:        return "Işık Yansıması"
-        case .rubik:        return "Zeka Küpü"
-        case .zen:          return "Zen Bahçesi"
-        case .maze:         return "Mini Labirent"
-        case .aurora:       return "Kutup Işığı"
-        case .fireflies:    return "Ateş Böcekleri"
-        case .dna:          return "DNA Sarmalı"
-        }
+        LocalizationManager.shared.t("theme_\(rawValue)")
     }
 
     var sfSymbol: String {

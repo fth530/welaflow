@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { useTimer } from './hooks/useTimer';
 import { useSession } from './hooks/useSession';
 import { useAnimationLoop } from './hooks/useAnimationLoop';
+import { useT } from './i18n';
 import { MODES_UI } from './constants/modes';
 import { TopBar } from './components/TopBar';
 import { ModeSelector } from './components/ModeSelector';
@@ -62,17 +63,18 @@ export default function App() {
 
 function AppMain() {
   const session = useSession();
+  const { t } = useT();
 
   const handleSessionComplete = useCallback((mode: string, durationMinutes: number) => {
     session.addSession(mode, durationMinutes, session.activeTask?.text);
     playChime();
     if ('Notification' in window && Notification.permission === 'granted') {
       const isBreak = mode !== 'focus';
-      new Notification(isBreak ? 'Mola bitti! 🍅' : 'Odak tamamlandı! ☕', {
-        body: isBreak ? 'Odak zamanı başlıyor.' : 'Kısa bir mola hak ettin.',
+      new Notification(isBreak ? t('notif_break_title') : t('notif_focus_title'), {
+        body: isBreak ? t('notif_break_body') : t('notif_focus_body'),
       });
     }
-  }, [session.activeTask, session.addSession]);
+  }, [session.activeTask, session.addSession, t]);
 
   const timer = useTimer(handleSessionComplete, session.todayCount);
   const { smoothProgress, fractalTime, getOrigamiPoints } =

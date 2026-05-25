@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OnboardingView: View {
     @Binding var isComplete: Bool
+    @EnvironmentObject var lm: LocalizationManager
     @State private var page = 0
 
     var body: some View {
@@ -36,6 +37,7 @@ struct OnboardingView: View {
 // MARK: - Page 1: Welcome
 
 private struct OnboardingPage1: View {
+    @EnvironmentObject var lm: LocalizationManager
     @State private var glowPulse = false
     @State private var appeared = false
 
@@ -73,7 +75,7 @@ private struct OnboardingPage1: View {
             .opacity(appeared ? 1 : 0)
             .offset(y: appeared ? 0 : 12)
 
-            Text("Odaklanmanın ritmi.")
+            Text(lm.t("tagline"))
                 .font(.system(size: 15, weight: .light))
                 .foregroundColor(.white.opacity(0.4))
                 .tracking(1)
@@ -95,6 +97,7 @@ private struct OnboardingPage1: View {
 // MARK: - Page 2: Pomodoro
 
 private struct OnboardingPage2: View {
+    @EnvironmentObject var lm: LocalizationManager
     @State private var progress: Double = 0
     @State private var appeared = false
     private let total = 4
@@ -126,21 +129,20 @@ private struct OnboardingPage2: View {
                     Text("25:00")
                         .font(.system(size: 28, weight: .thin, design: .monospaced))
                         .foregroundColor(.white)
-                    Text("Odak")
+                    Text(lm.t("focus_label").uppercased())
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(Color(hex: "#f59e0b").opacity(0.8))
                         .tracking(2)
-                        .textCase(.uppercase)
                 }
             }
             .padding(.bottom, 48)
 
             VStack(spacing: 12) {
-                Text("Pomodoro Tekniği")
+                Text(lm.t("pomodoro_title"))
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundColor(.white)
 
-                Text("25 dakika derin odak,\nardından kısa bir mola.\nDöngü seni verimli tutar.")
+                Text(lm.t("pomodoro_desc"))
                     .font(.system(size: 15, weight: .light))
                     .foregroundColor(.white.opacity(0.5))
                     .multilineTextAlignment(.center)
@@ -159,7 +161,7 @@ private struct OnboardingPage2: View {
                             .frame(width: 10, height: 10)
                             .shadow(color: i < Int(progress * 4) ? Color(hex: "#f59e0b").opacity(0.8) : .clear, radius: 4)
                             .animation(.spring(response: 0.3).delay(Double(i) * 0.15), value: progress)
-                        Text(i == 3 ? "Uzun\nMola" : "Odak")
+                        Text(i == 3 ? lm.t("long_break_label") : lm.t("focus_label"))
                             .font(.system(size: 9))
                             .foregroundColor(.white.opacity(0.3))
                             .multilineTextAlignment(.center)
@@ -179,25 +181,27 @@ private struct OnboardingPage2: View {
 // MARK: - Page 3: Themes & Tasks
 
 private struct OnboardingPage3: View {
+    @EnvironmentObject var lm: LocalizationManager
     @State private var appeared = false
     @State private var activeTheme = 0
-    private let themes: [(icon: String, name: String, color: String)] = [
-        ("flame.fill",      "Eriyen Mum",    "#f59e0b"),
-        ("hourglass",       "Kum Saati",     "#06b6d4"),
-        ("cube.fill",       "Zeka Küpü",     "#a855f7"),
-        ("water.waves",     "Zen Bahçesi",   "#10b981"),
-        ("sparkles",        "Kutup Işığı",   "#ec4899"),
-    ]
 
     var body: some View {
-        VStack(spacing: 0) {
+        let themes: [(icon: String, nameKey: String, color: String)] = [
+            ("flame.fill",   "theme_candle",    "#f59e0b"),
+            ("hourglass",    "theme_hourglass", "#06b6d4"),
+            ("cube.fill",    "theme_rubik",     "#a855f7"),
+            ("water.waves",  "theme_zen",       "#10b981"),
+            ("sparkles",     "theme_aurora",    "#ec4899"),
+        ]
+
+        return VStack(spacing: 0) {
             Spacer()
 
             VStack(spacing: 6) {
-                Text("Kendi Ritminle Odaklan")
+                Text(lm.t("themes_title"))
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundColor(.white)
-                Text("Her seansta farklı bir tema seç.\nGörevlerini takip et, serisini kır.")
+                Text(lm.t("themes_desc"))
                     .font(.system(size: 15, weight: .light))
                     .foregroundColor(.white.opacity(0.5))
                     .multilineTextAlignment(.center)
@@ -206,7 +210,6 @@ private struct OnboardingPage3: View {
             .opacity(appeared ? 1 : 0)
             .padding(.bottom, 40)
 
-            // Theme carousel
             HStack(spacing: 10) {
                 ForEach(Array(themes.enumerated()), id: \.offset) { i, theme in
                     Button { withAnimation(.spring(response: 0.3)) { activeTheme = i } } label: {
@@ -221,7 +224,7 @@ private struct OnboardingPage3: View {
                                     activeTheme == i ? Color(hex: theme.color).opacity(0.4) : Color.white.opacity(0.07)
                                 ))
                                 .shadow(color: activeTheme == i ? Color(hex: theme.color).opacity(0.4) : .clear, radius: 8)
-                            Text(theme.name)
+                            Text(lm.t(theme.nameKey))
                                 .font(.system(size: 8, weight: .medium))
                                 .foregroundColor(activeTheme == i ? Color(hex: theme.color).opacity(0.9) : .white.opacity(0.2))
                                 .multilineTextAlignment(.center)
@@ -244,7 +247,7 @@ private struct OnboardingPage3: View {
                         Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundColor(.white)
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Proje sunumunu hazırla")
+                        Text(lm.t("example_task1"))
                             .font(.system(size: 13))
                             .foregroundColor(.white.opacity(0.85))
                             .strikethrough()
@@ -266,7 +269,7 @@ private struct OnboardingPage3: View {
                 HStack(spacing: 10) {
                     Circle().stroke(Color.white.opacity(0.2), lineWidth: 1.5).frame(width: 22, height: 22)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Kod review tamamla")
+                        Text(lm.t("example_task2"))
                             .font(.system(size: 13))
                             .foregroundColor(.white.opacity(0.85))
                         HStack(spacing: 3) {
@@ -302,6 +305,7 @@ private struct OnboardingPage3: View {
 
 private struct OnboardingPage4: View {
     @Binding var isComplete: Bool
+    @EnvironmentObject var lm: LocalizationManager
     @State private var appeared = false
     @State private var buttonPressed = false
 
@@ -337,10 +341,10 @@ private struct OnboardingPage4: View {
             .padding(.bottom, 52)
 
             VStack(spacing: 12) {
-                Text("Hazır mısın?")
+                Text(lm.t("ready_title"))
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundColor(.white)
-                Text("İlk odak seansına başla.\nHer gün biraz daha ileri.")
+                Text(lm.t("ready_desc"))
                     .font(.system(size: 15, weight: .light))
                     .foregroundColor(.white.opacity(0.45))
                     .multilineTextAlignment(.center)
@@ -358,7 +362,7 @@ private struct OnboardingPage4: View {
                 }
             } label: {
                 HStack(spacing: 10) {
-                    Text("Hadi Başlayalım")
+                    Text(lm.t("start_cta"))
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.black)
                     Image(systemName: "arrow.right")

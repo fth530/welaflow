@@ -1,4 +1,5 @@
 import { Sparkles, Settings, BarChart2 } from 'lucide-react';
+import { useT } from '../i18n';
 
 interface TopBarProps {
   shadow: string;
@@ -10,6 +11,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ shadow, textColor, onSettingsOpen, onStatsOpen, todayCount, streak }: TopBarProps) {
+  const { t } = useT();
   return (
     <div className="flex justify-between items-center px-8 pt-14 pb-4 relative z-20">
       <div className="flex items-center gap-3">
@@ -22,13 +24,13 @@ export function TopBar({ shadow, textColor, onSettingsOpen, onStatsOpen, todayCo
             <div className="flex items-center gap-2 mt-0.5">
               {todayCount > 0 && (
                 <span className="text-[10px] text-white/35 flex items-center gap-0.5">
-                  🍅 <span>{todayCount} bugün</span>
+                  🍅 <span>{todayCount} {t('today').toLowerCase()}</span>
                 </span>
               )}
               {todayCount > 0 && streak > 0 && <span className="text-white/20 text-[9px]">·</span>}
               {streak > 0 && (
                 <span className="text-[10px] text-white/35 flex items-center gap-0.5">
-                  🔥 <span>{streak} gün</span>
+                  🔥 <span>{streak} {t('unit_days')}</span>
                 </span>
               )}
             </div>
@@ -40,14 +42,14 @@ export function TopBar({ shadow, textColor, onSettingsOpen, onStatsOpen, todayCo
         <button
           onClick={onStatsOpen}
           className="p-3.5 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] transition-all text-white/60 hover:text-white backdrop-blur-3xl shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
-          aria-label="İstatistikler"
+          aria-label={t('aria_stats')}
         >
           <BarChart2 size={20} strokeWidth={1.5} />
         </button>
         <button
           onClick={onSettingsOpen}
           className="p-3.5 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] transition-all text-white/80 hover:text-white backdrop-blur-3xl shadow-[0_8px_20px_rgba(0,0,0,0.5)]"
-          aria-label="Ayarları aç"
+          aria-label={t('aria_settings')}
         >
           <Settings size={20} strokeWidth={1.5} />
         </button>

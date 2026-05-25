@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { X, Plus, Check, Trash2, Play } from 'lucide-react';
 import type { Task } from '../types';
+import { useT } from '../i18n';
 
 interface TaskPanelProps {
   onClose: () => void;
@@ -14,6 +15,7 @@ interface TaskPanelProps {
 }
 
 export function TaskPanel({ onClose, tasks, activeTaskId, ringColor, onAddTask, onToggleTask, onDeleteTask, onSetActive }: TaskPanelProps) {
+  const { t } = useT();
   const [newText, setNewText] = useState('');
   const [newGoal, setNewGoal] = useState(4);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -40,7 +42,7 @@ export function TaskPanel({ onClose, tasks, activeTaskId, ringColor, onAddTask, 
 
         <div className="px-6 pt-4 shrink-0">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-white text-lg font-semibold tracking-wide">Görevler</h2>
+            <h2 className="text-white text-lg font-semibold tracking-wide">{t('tasks')}</h2>
             <button onClick={onClose} className="p-2 rounded-full hover:bg-white/10 text-white/50 transition-all">
               <X size={20} />
             </button>
@@ -53,7 +55,7 @@ export function TaskPanel({ onClose, tasks, activeTaskId, ringColor, onAddTask, 
               value={newText}
               onChange={e => setNewText(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleAdd()}
-              placeholder="Yeni görev..."
+              placeholder={t('new_task')}
               className="flex-1 bg-white/[0.06] border border-white/[0.1] rounded-2xl px-4 py-3 text-white text-sm placeholder-white/30 outline-none focus:border-white/30 transition-all"
             />
             <select
@@ -77,7 +79,7 @@ export function TaskPanel({ onClose, tasks, activeTaskId, ringColor, onAddTask, 
         {/* Task list */}
         <div className="overflow-y-auto px-6 flex-1">
           {pending.length === 0 && done.length === 0 && (
-            <p className="text-white/25 text-sm text-center py-8">Henüz görev yok. Bir tane ekle!</p>
+            <p className="text-white/25 text-sm text-center py-8">{t('no_tasks')}</p>
           )}
 
           {pending.map(task => (
@@ -94,7 +96,7 @@ export function TaskPanel({ onClose, tasks, activeTaskId, ringColor, onAddTask, 
 
           {done.length > 0 && (
             <>
-              <p className="text-white/25 text-[11px] uppercase tracking-widest mt-4 mb-2">Tamamlanan</p>
+              <p className="text-white/25 text-[11px] uppercase tracking-widest mt-4 mb-2">{t('completed')}</p>
               {done.map(task => (
                 <TaskRow
                   key={task.id}

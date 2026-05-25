@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TaskPanelView: View {
     @EnvironmentObject var vm: TimerViewModel
+    @EnvironmentObject var lm: LocalizationManager
     @ObservedObject var taskStore: TaskStore
     @Binding var isPresented: Bool
 
@@ -19,7 +20,7 @@ struct TaskPanelView: View {
 
             // Header
             HStack {
-                Text("Görevler")
+                Text(lm.t("tasks"))
                     .font(.headline)
                     .foregroundColor(.white)
                 Spacer()
@@ -37,7 +38,7 @@ struct TaskPanelView: View {
 
             // Add task row
             HStack(spacing: 8) {
-                TextField("Yeni görev...", text: $newText)
+                TextField(lm.t("new_task"), text: $newText)
                     .focused($inputFocused)
                     .font(.system(size: 14))
                     .foregroundColor(.white)
@@ -80,7 +81,7 @@ struct TaskPanelView: View {
             ScrollView {
                 LazyVStack(spacing: 4) {
                     if taskStore.pendingTasks.isEmpty && taskStore.doneTasks.isEmpty {
-                        Text("Henüz görev yok. Bir tane ekle!")
+                        Text(lm.t("no_tasks"))
                             .font(.system(size: 13))
                             .foregroundColor(.white.opacity(0.25))
                             .padding(.top, 32)
@@ -97,10 +98,9 @@ struct TaskPanelView: View {
 
                     if !taskStore.doneTasks.isEmpty {
                         HStack {
-                            Text("Tamamlanan")
+                            Text(lm.t("completed").uppercased())
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(.white.opacity(0.25))
-                                .textCase(.uppercase)
                                 .tracking(1.5)
                             Spacer()
                         }
@@ -146,7 +146,6 @@ private struct TaskRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            // Checkbox
             Button(action: onToggle) {
                 ZStack {
                     Circle()
@@ -161,7 +160,6 @@ private struct TaskRowView: View {
                 }
             }
 
-            // Task info
             VStack(alignment: .leading, spacing: 4) {
                 Text(task.text)
                     .font(.system(size: 13))
@@ -169,7 +167,6 @@ private struct TaskRowView: View {
                     .strikethrough(task.completed)
                     .lineLimit(1)
 
-                // Pomodoro progress dots
                 HStack(spacing: 3) {
                     ForEach(0..<task.pomodoroGoal, id: \.self) { i in
                         Circle()
@@ -185,7 +182,6 @@ private struct TaskRowView: View {
 
             Spacer()
 
-            // Set active button
             if !task.completed {
                 Button(action: onSetActive) {
                     Image(systemName: isActive ? "play.fill" : "play")
@@ -195,7 +191,6 @@ private struct TaskRowView: View {
                 }
             }
 
-            // Delete button
             Button(action: onDelete) {
                 Image(systemName: "trash")
                     .font(.system(size: 12))

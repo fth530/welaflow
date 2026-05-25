@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StatsView: View {
     @EnvironmentObject var vm: TimerViewModel
+    @EnvironmentObject var lm: LocalizationManager
     @ObservedObject var session: SessionStore
     @Binding var isPresented: Bool
 
@@ -15,7 +16,7 @@ struct StatsView: View {
 
             // Header
             HStack {
-                Text("İstatistikler")
+                Text(lm.t("stats"))
                     .font(.headline)
                     .foregroundColor(.white)
                 Spacer()
@@ -33,9 +34,9 @@ struct StatsView: View {
 
             // Today summary cards
             HStack(spacing: 10) {
-                StatCardView(value: "\(session.todayCount)", label: "Bugün")
-                StatCardView(value: "\(session.todayMinutes)", label: "Dakika")
-                StatCardView(value: "\(session.streak) 🔥", label: "Seri")
+                StatCardView(value: "\(session.todayCount)", label: lm.t("today").uppercased())
+                StatCardView(value: "\(session.todayMinutes)", label: lm.t("minutes").uppercased())
+                StatCardView(value: "\(session.streak) 🔥", label: lm.t("streak").uppercased())
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 20)
@@ -49,7 +50,7 @@ struct StatsView: View {
             Button {
                 session.clearHistory()
             } label: {
-                Text("Geçmişi temizle")
+                Text(lm.t("clear_history"))
                     .font(.caption)
                     .foregroundColor(.white.opacity(0.2))
             }
@@ -73,7 +74,6 @@ private struct StatCardView: View {
             Text(label)
                 .font(.system(size: 10, weight: .medium))
                 .foregroundColor(.white.opacity(0.4))
-                .textCase(.uppercase)
                 .tracking(1)
         }
         .frame(maxWidth: .infinity)
@@ -85,6 +85,7 @@ private struct StatCardView: View {
 }
 
 struct WeeklyChartView: View {
+    @EnvironmentObject var lm: LocalizationManager
     let data: [DayStat]
     let ringColor: Color
 
@@ -97,11 +98,11 @@ struct WeeklyChartView: View {
             let totalMins  = data.reduce(0) { $0 + $1.minutes }
 
             HStack {
-                Text("Bu hafta")
+                Text(lm.t("this_week"))
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(.white.opacity(0.6))
                 Spacer()
-                Text("\(totalCount) odak · \(totalMins) dk")
+                Text("\(totalCount) \(lm.t("focus_sessions")) · \(totalMins) \(lm.t("unit_min"))")
                     .font(.system(size: 11))
                     .foregroundColor(.white.opacity(0.35))
             }

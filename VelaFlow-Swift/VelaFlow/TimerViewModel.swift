@@ -177,9 +177,10 @@ class TimerViewModel: ObservableObject {
         cancelNotif()
         let center = UNUserNotificationCenter.current()
         let content = UNMutableNotificationContent()
+        let lm = LocalizationManager.shared
         let isBreak = currentMode != .focus
-        content.title = "VelaFlow"
-        content.body  = isBreak ? "Mola bitti! Odak zamanı 🍅" : "Odak tamamlandı! Mola hak ettin ☕"
+        content.title = isBreak ? lm.t("notif_break_title") : lm.t("notif_focus_title")
+        content.body  = isBreak ? lm.t("notif_break_body") : lm.t("notif_focus_body")
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(timeLeft), repeats: false)
         let id = UUID().uuidString
