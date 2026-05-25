@@ -70,6 +70,17 @@
 .firefly{animation:firefly-pulse var(--dur,3s) ease-in-out infinite;animation-delay:var(--del,0s);}
 @keyframes firefly-pulse{0%,100%{opacity:0.1;transform:translate(0,0);}30%{opacity:1;transform:translate(3px,-6px);}60%{opacity:0.4;transform:translate(-4px,-10px);}80%{opacity:0.9;transform:translate(2px,-4px);}}
 .flask-glow{filter:drop-shadow(0 0 18px var(--ring-color));}
+/* ── Onboarding animations ───────────────────────────────────────────────── */
+@keyframes onb-sparkle-spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
+@keyframes onb-float-a{0%,100%{transform:translateY(0px) translateX(0px);}33%{transform:translateY(-9px) translateX(4px);}66%{transform:translateY(5px) translateX(-3px);}}
+@keyframes onb-float-b{0%,100%{transform:translateY(-4px) translateX(2px);}50%{transform:translateY(7px) translateX(-5px);}}
+@keyframes onb-float-c{0%,100%{transform:translateY(5px) translateX(-3px);}50%{transform:translateY(-7px) translateX(6px);}}
+@keyframes onb-cursor-blink{0%,100%{opacity:1;}50%{opacity:0;}}
+@keyframes onb-breathe{0%,100%{transform:scale(1);}50%{transform:scale(1.035);}}
+@keyframes onb-tick{0%{opacity:0;transform:translateY(-4px) scale(1.08);}100%{opacity:1;transform:translateY(0) scale(1);}}
+@keyframes onb-ripple-out{0%{transform:scale(1);opacity:0.55;}100%{transform:scale(2.4);opacity:0;}}
+@keyframes onb-heartbeat{0%,100%{transform:scale(1);}14%{transform:scale(1.07);}28%{transform:scale(0.98);}42%{transform:scale(1.04);}56%{transform:scale(1);}}
+@keyframes onb-shimmer{0%{transform:translateX(-180%);}60%,100%{transform:translateX(280%);}}
 .hide-scrollbar::-webkit-scrollbar{display:none;}
 .hide-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}
 .mask-edges-y{-webkit-mask-image:linear-gradient(to bottom,transparent,black 15%,black 85%,transparent);mask-image:linear-gradient(to bottom,transparent,black 15%,black 85%,transparent);}
